@@ -1,0 +1,245 @@
+// Rendering: every screen is an HTML string built from run state.
+// main.js owns the state and one delegated click/keyboard handler;
+// buttons carry data-action attributes describing what they do.
+
+import { CARD_BY_ID, CLASSES, cardCost, describeCard } from './cards.js';
+import { ACTS, POTION_BY_ID, RELIC_BY_ID } from './foes.js';
+import { ASCENSIONS, deckCounts, intentText, reachable } from './engine.js';
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+export function cardHtml(cardInst, attrs = '', disabled = false, keyHint = '') {
+  const card = CARD_BY_ID[cardInst.id];
+  const cost = cardCost(card, cardInst.up);
+  return `<button class="card ${card.t} ${card.r}" ${attrs} ${disabled ? 'disabled' : ''}
+    title="${esc(card.n)} — ${esc(describeCard(card, cardInst.up))}">
+    <span class="cost">${card.fx.unplayable ? '—' : cost}</span>
+    <span class="cname">${esc(card.n)}${cardInst.up ? '+' : ''}</span>
+    <span class="cart">${card.g}</span>
+    <span class="ctype">${card.t} · ${card.r}</span>
+    <span class="ctext">${esc(describeCard(card, cardInst.up))}</span>
+    ${keyHint ? `<span class="key">[${keyHint}]</span>` : ''}
+  </button>`;
+}
+
+function topBar(run) {
+  const pct = Math.max(0, Math.round(100 * run.hp / run.maxHp));
+  const relics = run.relics.map((id) => {
+    const r = RELIC_BY_ID[id];
+    return `<span class="relic" title="${esc(r.name)} — ${esc(r.text)}">${r.glyph}</span>`;
+  }).join('');
+  const potions = run.potions.map((id, i) => {
+    const p = POTION_BY_ID[id];
+    return `<button data-action="potion" data-i="${i}" title="${esc(p.name)} — ${esc(p.text)}">${p.glyph}</button>`;
+  }).join('');
+  return `<div class="topbar">
+    <span class="who">${run.cls.glyph} ${esc(run.cls.name)}</span>
+    <span class="hpbar"><div style="width:${pct}%"></div><span>♥ ${run.hp} / ${run.maxHp}</span></span>
+    <span class="chip">🪙 ${run.gold}</span>
+    <span class="chip">${esc(ACTS[run.act].name.split('—')[0].trim())} · Floor ${run.floor + 1}</span>
+    <span class="chip">🂠 Deck ${run.deck.length}</span>
+    ${run.ascension ? `<span class="chip">Ascension ${run.ascension}</span>` : ''}
+    <span class="spacer"></span>
+    <span class="relicrow">${relics}</span>
+    <span class="potionrow">${potions}</span>
+    <button class="chip" data-action="deck" title="View deck (D)">Deck</button>
+    <button class="chip" data-action="help" title="Help (H)">?</button>
+    <button class="chip" data-action="mute" title="Mute (M)">♪</button>
+  </div>`;
+}
+
+function logHtml(run) {
+  const lines = run.log.slice(-3).map((l) => `<div>${esc(l)}</div>`).join('');
+  return `<div class="log">${lines || '<div>The spire is quiet.</div>'}</div>`;
+}
+
+export function titleHtml(app) {
+  const classes = CLASSES.map((c) => `
+    <button class="classcard" style="--hue:${c.hue}" data-action="start" data-cls="${c.id}">
+      <div class="glyph">${c.glyph}</div><h2>${esc(c.name)}</h2>
+      <p>${esc(c.blurb)}</p>
+      <div class="meta">♥ ${c.hp} &nbsp;·&nbsp; 🪙 ${c.gold} &nbsp;·&nbsp; ${RELIC_BY_ID[c.relic].glyph} ${esc(RELIC_BY_ID[c.relic].name)}</div>
+    </button>`).join('');
+  const asc = ASCENSIONS.map((a) => `
+    <button data-action="asc" data-i="${a.level}" class="${app.ascension === a.level ? 'on' : ''}"
+      title="${esc(a.text)}">${esc(a.name)}</button>`).join('');
+  return `
+    <h1 class="title">🏮 GLOAMSPIRE DESCENT</h1>
+    <p class="subtitle">Three acts down a drowned spire. Build the deck, read the intents, keep the lantern lit.</p>
+    <div class="classes">${classes}</div>
+    <div class="ascrow">${asc}</div>
+    <p class="subtitle" style="font-size:15px">${esc(ASCENSIONS[app.ascension].text)} · Seed <b>${esc(app.seed)}</b>
+      <button class="chip" data-action="reseed">↻ new seed</button></p>
+    <div class="helpbox">
+      <b>How to play:</b> pick a class, then choose your path on the branching map — fights, elites,
+      rests, shops, events and treasure, ending each act at a boss. In combat you have
+      <b>3 Energy</b> and a hand of 5: click a card (or press <b>1–9</b>), click an enemy to target it,
+      watch the <b>intent</b> above each foe, and press <b>E</b> to end your turn. Win cards, relics and
+      potions, thin your deck at shops, upgrade at rests. Survive all three acts to still the Heart.
+      Keys: <b>←/→</b> target · <b>D</b> deck · <b>H</b> help · <b>M</b> mute.
+    </div>`;
+}
+
+const NODE_META = {
+  combat: ['⚔', 'Fight'], elite: ['💀', 'Elite'], rest: ['🔥', 'Rest'], shop: ['🛒', 'Shop'],
+  event: ['❓', 'Event'], treasure: ['🎁', 'Treasure'], boss: ['👑', 'BOSS'],
+};
+
+export function mapHtml(run) {
+  const can = new Set(reachable(run).map((n) => n.id));
+  // One coordinate system for edges (SVG) and nodes (absolute %):
+  // boss at the top, starting rooms at the bottom.
+  const pos = (n) => [12 + n.col * 25.3, 7 + (6 - n.row) * 14.3];
+  let lines = '';
+  for (const row of run.map.rows) for (const n of row) for (const eid of n.edges) {
+    const [x1, y1] = pos(n); const [x2, y2] = pos(run.map.byId[eid]);
+    const hot = can.has(eid) && run.at === n.id;
+    lines += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${hot ? '#e8b64c' : '#55487a'}" stroke-width="${hot ? 0.55 : 0.32}" stroke-dasharray="1.1 0.9"/>`;
+  }
+  const body = run.map.rows.flat().map((n) => {
+    const [glyph, label] = NODE_META[n.type];
+    const [x, y] = pos(n);
+    const cls = ['node', n.type, can.has(n.id) ? 'reachable' : '', n.done ? 'done' : ''].join(' ');
+    return `<button class="${cls}" data-action="node" data-id="${n.id}" ${can.has(n.id) ? '' : 'disabled'}
+      style="left:${x}%;top:${y}%" title="${label}">${glyph}<small>${label}</small></button>`;
+  }).join('');
+  return `${topBar(run)}
+    <div class="maphead">${esc(ACTS[run.act].name)}</div>
+    <p class="mapsub">Choose your next room — the boss waits at the crown. Deck: ${Object.entries(deckCounts(run)).map(([k, v]) => `${v} ${k}`).join(' · ')}</p>
+    <div class="mapwrap"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${body}</div>
+    ${logHtml(run)}`;
+}
+
+export function combatHtml(run, app) {
+  const c = run.combat;
+  const foes = c.enemies.map((e, i) => {
+    const pct = Math.max(0, Math.round(100 * e.hp / e.maxHp));
+    const calm = e.intent && e.intent.kind !== 'hit';
+    const status = [
+      e.block ? `<span class="blocktag">🛡 ${e.block}</span>` : '',
+      e.poison ? `☠ ${e.poison}` : '', e.vuln ? `💢 Vuln ${e.vuln}` : '',
+      e.weak ? `🌀 Weak ${e.weak}` : '', e.str ? `⬆ Str ${e.str}` : '',
+    ].filter(Boolean).join(' · ');
+    return `<div class="foe ${e.dead ? 'dead' : 'targetable'} ${app.target === i && !e.dead ? 'selected' : ''}"
+        data-action="target" data-i="${i}" id="foe-${esc(e.key)}">
+      <div class="intent ${calm ? 'calm' : ''}" title="Next move: ${esc(e.intent?.label ?? '')}">${e.dead ? '☠' : esc(intentText(run, e))} ${esc(e.intent?.label ?? '')}</div>
+      <div class="portrait" style="--hue:${e.hue}">${e.glyph}</div>
+      <div class="name">${esc(e.name)}</div>
+      <div class="hpbar"><div style="width:${pct}%"></div><span>♥ ${Math.max(0, e.hp)} / ${e.maxHp}</span></div>
+      <div class="status">${status || '&nbsp;'}</div>
+    </div>`;
+  }).join('');
+  const hand = c.hand.map((cardInst, i) => {
+    const card = CARD_BY_ID[cardInst.id];
+    const afford = !card.fx.unplayable && cardCost(card, cardInst.up) <= c.energy;
+    return cardHtml(cardInst, `data-action="card" data-i="${i}"`, !afford, i + 1);
+  }).join('');
+  const pStatus = [
+    c.block ? `<span class="blocktag">🛡 Block ${c.block}</span>` : '',
+    c.str ? `⬆ Str ${c.str}` : '', c.dex ? `🧘 Dex ${c.dex}` : '',
+    c.regen ? `🌿 Regen ${c.regen}` : '', c.thorns ? `🌵 Thorns ${c.thorns}` : '',
+    c.ward ? `⛨ Ward ${c.ward}` : '', c.insight ? `🔮 Insight ${c.insight}` : '',
+    c.pWeak ? `🌀 Weak ${c.pWeak}` : '', c.pVuln ? `💢 Vuln ${c.pVuln}` : '',
+  ].filter(Boolean).join(' · ');
+  return `${topBar(run)}
+    <div class="arena">${foes}</div>
+    <div class="playerline">
+      <span class="energy">${c.energy}<small>ENERGY</small></span>
+      <span>${run.cls.glyph} <b>${esc(run.cls.name)}</b> · Turn ${c.turn}${pStatus ? ` · ${pStatus}` : ''}</span>
+      <span class="piles">
+        <span class="pile"><b>${c.drawPile.length}</b>Draw</span>
+        <span class="pile"><b>${c.discard.length}</b>Discard</span>
+        <span class="pile"><b>${c.exhaust.length}</b>Exhaust</span>
+      </span>
+      <button id="endturn" data-action="endturn">End Turn ⏎</button>
+    </div>
+    <div class="hand">${hand || '<p class="subtitle">No cards in hand.</p>'}</div>
+    ${logHtml(run)}`;
+}
+
+export function rewardHtml(run) {
+  const r = run.reward;
+  const cards = r.cards ? `<p>Choose a card for your deck — or skip and keep it lean.</p>
+    <div class="choices">${r.cards.map((id) => cardHtml({ id, up: false }, `data-action="reward-card" data-id="${id}"`)).join('')}</div>
+    <button class="bigbtn" data-action="reward-skip">Skip card</button>` :
+    `<button class="bigbtn" data-action="reward-skip">Continue</button>`;
+  return `${topBar(run)}<div class="panel">
+    <h2>${r.kind === 'treasure' ? '🎁 Treasure!' : r.kind === 'boss' ? '👑 Boss felled!' : r.kind === 'elite' ? '💀 Elite felled!' : '⚔ Victory!'}</h2>
+    <p>+${r.gold} gold${r.relic ? ` · Relic: ${r.relic.glyph} <b>${esc(r.relic.name)}</b> (${esc(r.relic.text)})` : ''}${r.potion ? ` · Potion: ${r.potion.glyph} ${esc(r.potion.name)}` : ''}</p>
+    ${cards}</div>${logHtml(run)}`;
+}
+
+export function shopHtml(run) {
+  const s = run.shop;
+  const cards = s.cards.map((item, i) => `<div class="shopitem">
+    ${cardHtml({ id: item.id, up: false }, `data-action="shop-card" data-i="${i}"`, item.sold || run.gold < item.price)}
+    <div class="price">${item.sold ? 'SOLD' : `🪙 ${item.price}`}</div></div>`).join('');
+  const relic = s.relic ? `<button class="choicebtn" data-action="shop-relic" ${s.relic.sold || run.gold < s.relic.price ? 'disabled' : ''}>
+    ${RELIC_BY_ID[s.relic.id].glyph} <b>${esc(RELIC_BY_ID[s.relic.id].name)}</b> — ${esc(RELIC_BY_ID[s.relic.id].text)} · 🪙 ${s.relic.sold ? 'SOLD' : s.relic.price}</button>` : '';
+  const potion = `<button class="choicebtn" data-action="shop-potion" ${s.potion.sold || run.gold < s.potion.price || run.potions.length >= 3 ? 'disabled' : ''}>
+    ${POTION_BY_ID[s.potion.id].glyph} <b>${esc(POTION_BY_ID[s.potion.id].name)}</b> — ${esc(POTION_BY_ID[s.potion.id].text)} · 🪙 ${s.potion.sold ? 'SOLD' : s.potion.price}</button>`;
+  return `${topBar(run)}<div class="panel">
+    <h2>🛒 The Sunken Stall</h2>
+    <p>"Everything must go. The water insists." You have 🪙 ${run.gold}.</p>
+    <div class="shopgrid">${cards}</div>${relic}${potion}
+    <button class="choicebtn" data-action="shop-remove" ${s.removed || run.gold < s.removePrice ? 'disabled' : ''}>
+      ✂ Remove a card from your deck · 🪙 ${s.removed ? 'done' : s.removePrice}</button>
+    <button class="bigbtn" data-action="leave">Leave shop</button>
+  </div>${logHtml(run)}`;
+}
+
+export function restHtml(run) {
+  return `${topBar(run)}<div class="panel">
+    <h2>🔥 Cold Brazier</h2>
+    <p>A rest site between the drowned floors. Heal, or sharpen what you carry. (♥ ${run.hp}/${run.maxHp})</p>
+    <button class="choicebtn" data-action="rest-heal">😴 Rest — heal ${run.ascension >= 2 ? '26%' : '35%'} HP</button>
+    <button class="choicebtn" data-action="rest-upgrade">⚒ Smith — upgrade a card</button>
+  </div>${logHtml(run)}`;
+}
+
+export function eventHtml(run) {
+  const ev = run.event;
+  const choices = ev.choices.map((ch, i) =>
+    `<button class="choicebtn" data-action="event" data-i="${i}">${esc(ch.label)}</button>`).join('');
+  return `${topBar(run)}<div class="panel">
+    <h2>${ev.glyph} ${esc(ev.title)}</h2><p>${esc(ev.body)}</p>${choices}
+  </div>${logHtml(run)}`;
+}
+
+export function deckPickHtml(run, app) {
+  const mode = app.deckMode; // 'view' | 'upgrade' | 'remove'
+  const title = mode === 'upgrade' ? '⚒ Choose a card to upgrade'
+    : mode === 'remove' ? '✂ Choose a card to remove' : `🂠 Your deck (${run.deck.length} cards)`;
+  const sorted = run.deck.map((c, i) => [c, i])
+    .sort((a, b) => CARD_BY_ID[a[0].id].n.localeCompare(CARD_BY_ID[b[0].id].n));
+  const cards = sorted.map(([c, i]) => {
+    const dis = mode === 'upgrade' && (c.up || CARD_BY_ID[c.id].r === 'curse');
+    return cardHtml(c, `data-action="deck-pick" data-i="${i}"`, mode === 'view' || dis);
+  }).join('');
+  return `${topBar(run)}<div class="panel"><h2>${title}</h2>
+    <div class="deckgrid">${cards}</div>
+    <button class="bigbtn" data-action="deck-close">${mode === 'view' ? 'Close' : 'Cancel'}</button>
+  </div>`;
+}
+
+export function endHtml(run, won) {
+  const s = run.stats;
+  const mins = Math.max(1, Math.round((Date.now() - s.startedAt) / 60000));
+  const score = run.floor * 100 + s.kills * 25 + s.damage + (won ? 2000 : 0) + run.hp * 5;
+  return `<div class="endtitle">${won ? '🌅 DAWN BREAKS' : '🕯 THE LANTERN DIES'}</div>
+    <p class="subtitle">${won
+      ? `The Heart of the Gloamspire stills, and ${esc(run.cls.name)} climbs into morning.`
+      : `${esc(run.cls.name)} fell on floor ${run.floor + 1} of ${esc(ACTS[run.act].name)}. The spire keeps the deck.`}</p>
+    <div class="stats">
+      <div class="stat"><b>${score}</b>Score</div>
+      <div class="stat"><b>${run.floor + 1}</b>Floors</div>
+      <div class="stat"><b>${s.kills}</b>Kills</div>
+      <div class="stat"><b>${s.damage}</b>Damage dealt</div>
+      <div class="stat"><b>${s.cards}</b>Cards played</div>
+      <div class="stat"><b>${run.deck.length}</b>Deck size</div>
+      <div class="stat"><b>${run.relics.length}</b>Relics</div>
+      <div class="stat"><b>${mins}m</b>Run time</div>
+    </div>
+    <p style="text-align:center"><button class="bigbtn" data-action="again">↻ New descent (seed ${esc(run.seed)})</button></p>
+    ${logHtml(run)}`;
+}
