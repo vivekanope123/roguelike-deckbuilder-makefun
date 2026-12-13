@@ -2,9 +2,9 @@
 // main.js owns the state and one delegated click/keyboard handler;
 // buttons carry data-action attributes describing what they do.
 
-import { CARD_BY_ID, CLASSES, cardCost, describeCard } from './cards.js';
-import { ACTS, FAMILIARS, POTION_BY_ID, RELIC_BY_ID } from './foes.js';
-import { ACHIEVEMENTS, ASCENSIONS, deckCounts, earnedAchievements, intentText, reachable } from './engine.js';
+import { CARD_BY_ID, CARDS, CLASSES, cardCost, describeCard } from './cards.js';
+import { ACTS, ELITE_MODS, EVENTS, FAMILIARS, LORE, POTIONS, POTION_BY_ID, RELICS, RELIC_BY_ID } from './foes.js';
+import { ACHIEVEMENTS, ASCENSIONS, MUTATORS, deckCounts, earnedAchievements, intentText, reachable, scoreRun } from './engine.js';
 import { actBackdropSvg, cardArtSvg, enemyPortraitSvg, heroPortraitSvg } from './scene.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -17,7 +17,7 @@ export function cardHtml(cardInst, attrs = '', disabled = false, keyHint = '') {
     <span class="cost">${card.fx.unplayable ? '—' : cost}</span>
     <span class="cname">${esc(card.n)}${cardInst.up ? '+' : ''}</span>
     <span class="cart">${cardArtSvg(card)}<span class="cglyph">${card.g}</span></span>
-    <span class="ctype">${card.t} · ${card.r}${card.fx.chainDmg || card.fx.chainBlock ? ' · ⛓ chain' : ''}${card.retain ? ' · retain' : ''}${card.innate ? ' · innate' : ''}${card.fx.resonate ? ' · 🔔 resonate' : ''}</span>
+    <span class="ctype">${card.t} · ${card.r}${card.fx.chainDmg || card.fx.chainBlock ? ' · ⛓ chain' : ''}${card.retain ? ' · retain' : ''}${card.innate ? ' · innate' : ''}${card.echo ? ' · 🪞 echo' : ''}${card.ethereal ? ' · 👻 ethereal' : ''}${card.fx.resonate ? ' · 🔔 resonate' : ''}${card.fx.burn ? ' · 🔥 burn' : ''}${card.fx.scrap || card.fx.scrapDmg || card.fx.scrapBlock ? ' · ⚙ scrap' : ''}${card.fx.gambit ? ' · 🎲 gambit' : ''}</span>
     <span class="ctext">${esc(describeCard(card, cardInst.up))}</span>
     ${keyHint ? `<span class="key">[${keyHint}]</span>` : ''}
   </button>`;
@@ -37,13 +37,15 @@ function topBar(run) {
     <span class="who">${run.cls.glyph} ${esc(run.cls.name)}</span>
     <span class="hpbar"><div style="width:${pct}%"></div><span>♥ ${run.hp} / ${run.maxHp}</span></span>
     <span class="chip">🪙 ${run.gold}</span>
-    <span class="chip">${esc(ACTS[run.act].name.split('—')[0].trim())} · Floor ${run.floor + 1}</span>
+    <span class="chip">${esc(ACTS[run.act].name.split('—')[0].trim())} · Floor ${run.floor + 1}${run.loop ? ` · ♾ Loop ${run.loop}` : ''}</span>
     <span class="chip">🂠 Deck ${run.deck.length}</span>
     ${run.ascension ? `<span class="chip">Ascension ${run.ascension}</span>` : ''}
+    ${run.mutator ? `<span class="chip" title="${esc(run.mutator.text)}">${run.mutator.glyph} ${esc(run.mutator.name)}</span>` : ''}
     <span class="spacer"></span>
     <span class="relicrow">${relics}</span>
     <span class="potionrow">${potions}</span>
     <button class="chip" data-action="deck" title="View deck (D)">Deck</button>
+    <button class="chip" data-action="codex" title="Codex: lore, keywords, history (C)">📖 Codex</button>
     <button class="chip" data-action="help" title="Help (H)">?</button>
     <button class="chip" data-action="mute" title="Mute (M)">♪</button>
   </div>`;
@@ -67,20 +69,24 @@ export function titleHtml(app) {
       title="${esc(a.text)}">${esc(a.name)}</button>`).join('');
   return `
     <h1 class="title">🏮 GLOAMSPIRE DESCENT</h1>
-    <p class="subtitle">Three acts down a drowned spire. Build the deck, read the intents, chain your turn, keep the lantern lit.</p>
+    <p class="subtitle">Four acts down a drowned spire, then Endless. Build the deck, read the intents, chain your turn, keep the lantern lit.</p>
     <div class="featurestrip">
-      <span><b>4</b> classes</span><span><b>78</b> cards</span><span><b>3</b> acts · <b>3</b> bosses</span>
-      <span><b>30</b> foes</span><span><b>24</b> relics</span><span><b>10</b> potions</span>
-      <span><b>12</b> events</span><span>⛓ <b>Chain</b> combos</span><span>🔔 <b>Resonance</b> chimes</span>
-      <span>🐾 <b>familiars</b> that level up</span><span><b>8</b> elite modifiers</span>
-      <span>boss <b>Phase II + III</b></span><span><b>Retain / Innate</b> keywords</span>
-      <span><b>4</b> Ascensions</span><span>🏆 <b>12</b> achievements</span><span>📅 daily seed</span>
+      <span><b>6</b> classes</span><span><b>112</b> cards</span><span><b>4</b> acts · <b>4</b> bosses</span>
+      <span><b>40</b> foes</span><span><b>32</b> relics</span><span><b>14</b> potions</span>
+      <span><b>18</b> events</span><span>⛓ <b>Chain</b> combos</span><span>🔔 <b>Resonance</b> chimes</span>
+      <span>🔥 <b>Burn</b> stacks</span><span>⚙ <b>Scrap</b> economy</span><span>🎲 <b>Gambit</b> flips</span>
+      <span>🐾 <b>6 familiars</b> that level up</span><span><b>12</b> elite modifiers</span>
+      <span>boss <b>Phase II + III + IV</b></span><span><b>Echo / Ethereal / Retain / Innate</b></span>
+      <span><b>8</b> Ascensions</span><span>🏆 <b>24</b> achievements</span><span>📅 daily mutators</span>
+      <span>♾ <b>Endless Descent</b></span><span>📖 <b>Codex</b> of lore</span>
     </div>
     <div class="classes">${classes}</div>
     <div class="ascrow">${asc}</div>
     <p class="subtitle" style="font-size:15px">${esc(ASCENSIONS[app.ascension].text)} · Seed <b>${esc(app.seed)}</b>${app.daily ? ' 📅 <b>Daily Descent</b>' : ''}
       <button class="chip" data-action="reseed">↻ new seed</button>
-      <button class="chip" data-action="daily">📅 Daily Descent seed</button></p>
+      <button class="chip" data-action="daily">📅 Daily Descent seed</button>
+      <button class="chip" data-action="codex">📖 Codex · lore · history</button></p>
+    ${app.daily && app.mutator ? `<p class="subtitle" style="font-size:15px;margin-top:-12px">Today's mutator: ${app.mutator.glyph} <b>${esc(app.mutator.name)}</b> — ${esc(app.mutator.text)}</p>` : ''}
     <div class="helpbox">
       <b>How to play:</b> pick a class, then choose your path on the branching map — fights, elites
       (each with a rolled modifier), rests, shops, events and treasure, ending each act at a boss
@@ -90,10 +96,14 @@ export function titleHtml(app) {
       builds your <b>⛓ Chain</b>: attacks hit harder, <b>Chain ×3 draws a card, Chain ×5 grants
       Energy</b>, and chain-synergy cards scale with it. Your <b>familiar</b> acts every turn and
       levels up after elites and bosses; <b>🔔 Resonance</b> cards build toward a chime (4 = 7 damage
-      to ALL foes, draw 1); <b>Retain</b> cards stay in hand and <b>Innate</b> cards open every fight.
-      Bosses enter <b>Phase II</b> at half HP and <b>Phase III</b> at a quarter. Win cards, relics and
-      potions, thin your deck at shops, upgrade at rests. Survive all three acts to still the Heart.
-      Keys: <b>←/→</b> target · <b>D</b> deck · <b>H</b> help · <b>M</b> mute.
+      to ALL foes, draw 1); <b>🔥 Burn</b> ticks down each enemy turn, <b>⚙ Scrap</b> banks until a
+      spender cashes it in, <b>🎲 Gambit</b> cards flip for double damage, <b>🪞 Echo</b> copies return
+      to hand and <b>👻 Ethereal</b> cards exhaust unplayed; <b>Retain</b> cards stay in hand and
+      <b>Innate</b> cards open every fight. Bosses enter <b>Phase II</b> at half HP, <b>Phase III</b> at
+      a quarter and <b>Phase IV</b> at an eighth. Win cards, relics and potions, thin your deck at
+      shops, upgrade at rests. Survive all <b>four acts</b> to raise the Drowned Dawn — then choose
+      <b>♾ Endless Descent</b> and loop the spire for score. Keys: <b>←/→</b> target · <b>D</b> deck ·
+      <b>C</b> codex · <b>H</b> help · <b>M</b> mute.
     </div>
     ${app.history?.length ? `<div class="helpbox"><b>Recent descents:</b> ${app.history.slice(0, 5).map((h) =>
       `${h.won ? '🌅' : '🕯'} ${esc(h.cls)} · floor ${h.floor} · score ${h.score} · best chain ×${h.chain}`).join(' &nbsp;·&nbsp; ')}</div>` : ''}
@@ -129,8 +139,8 @@ export function mapHtml(run) {
   }).join('');
   const legend = Object.values(NODE_META).map(([g, l]) => `<span class="legenditem">${g} ${l}</span>`).join('');
   return `${topBar(run)}
-    <div class="maphead">${esc(ACTS[run.act].name)} <span class="actprog">Act ${run.act + 1} of 3 · Floor ${run.floor + 1}</span></div>
-    <p class="mapsub">Choose your next room — the boss waits at the crown. Deck (${run.deck.length}): ${Object.entries(deckCounts(run)).map(([k, v]) => `${v} ${k}`).join(' · ')}</p>
+    <div class="maphead">${esc(ACTS[run.act].name)} <span class="actprog">Act ${run.act + 1} of ${ACTS.length}${run.loop ? ` · ♾ Endless loop ${run.loop}` : ''} · Floor ${run.floor + 1} · Score ${scoreRun(run)}</span></div>
+    <p class="mapsub">Choose your next room — ${run.act === ACTS.length - 1 ? 'the Drowned Dawn waits below' : 'the boss waits at the crown'}. Deck (${run.deck.length}): ${Object.entries(deckCounts(run)).map(([k, v]) => `${v} ${k}`).join(' · ')} · ${run.familiar.glyph} ${esc(run.familiar.name)} Lv${run.familiar.level}</p>
     <div class="mapwrap">${actBackdropSvg(run.act, 'map')}<svg class="mapedges" viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${body}</div>
     <div class="maplegend">${legend}<span class="legenditem gold">— reachable path</span></div>
     ${logHtml(run)}`;
@@ -145,12 +155,13 @@ export function combatHtml(run, app) {
     const status = [
       e.block ? chip('block', `🛡 Block ${e.block}`) : '',
       e.poison ? chip('poison', `☠ Poison ${e.poison}`) : '',
+      e.burn ? chip('burn', `🔥 Burn ${e.burn}`) : '',
       e.vuln ? chip('vuln', `💢 Vuln ${e.vuln}`) : '',
       e.weak ? chip('weak', `🌀 Weak ${e.weak}`) : '',
       e.str ? chip('str', `⬆ Str ${e.str}`) : '',
-      e.phase3 ? chip('phase', '🔥 PHASE III') : e.phase2 ? chip('phase', '🔥 PHASE II') : '',
+      e.phase4 ? chip('phase', '☀ PHASE IV') : e.phase3 ? chip('phase', '🔥 PHASE III') : e.phase2 ? chip('phase', '🔥 PHASE II') : '',
     ].filter(Boolean).join('');
-    const mod = e.mod ? `<div class="modplate" title="${esc(e.mod.text)}">${e.mod.glyph} ${esc(e.mod.name)} elite</div>` : '';
+    const mod = e.mod ? `<div class="modplate" title="${esc(e.mod.text)}${e.mod2 ? ` · ${esc(e.mod2.text)}` : ''}">${e.mod.glyph} ${esc(e.mod.name)}${e.mod2 ? ` + ${e.mod2.glyph} ${esc(e.mod2.name)}` : ''} elite</div>` : '';
     return `<div class="foe ${e.def.kind === 'boss' ? 'bossfoe' : ''} ${e.dead ? 'dead' : 'targetable'} ${app.target === i && !e.dead ? 'selected' : ''}"
         data-action="target" data-i="${i}" id="foe-${esc(e.key)}">
       <div class="intent ${calm ? 'calm' : ''}" title="Next move: ${esc(e.intent?.label ?? '')}">${e.dead ? '☠' : esc(intentText(run, e))} ${esc(e.intent?.label ?? '')}</div>
@@ -189,12 +200,15 @@ export function combatHtml(run, app) {
     `<span class="pip${(c.resonance ?? 0) >= n ? ' lit' : ''}"></span>`).join('');
   const resonance = `<span class="combo resonance${(c.resonance ?? 0) >= 3 ? ' hot' : ''}" title="Resonance: at 4, chime for 7 damage to ALL foes and draw 1">
       🔔 RESONANCE ${c.resonance ?? 0}/4 ${resPips}<small>chime = 7 dmg ALL + draw</small></span>`;
+  const scrap = `<span class="combo scrap${(c.scrap ?? 0) >= 4 ? ' hot' : ''}" title="Scrap: banked by Tinker cards and familiars, spent all at once by Scrap Cannon / Bulwark Engine / Doomsday Clock">
+      ⚙ SCRAP ${c.scrap ?? 0}<small>spenders cash it all</small></span>`;
   return `${topBar(run)}
     <div class="arena">${actBackdropSvg(run.act, c.kind)}<div class="arena-row">${hero}<div class="versus">⚔</div>${foes}</div></div>
     <div class="playerline">
       <span class="energy">${c.energy}<small>ENERGY</small></span>
       ${combo}
       ${resonance}
+      ${scrap}
       <span>Turn ${c.turn}${pStatus ? ` · ${pStatus}` : ''}</span>
       <span class="piles">
         <span class="pile"><b>${c.drawPile.length}</b>Draw</span>
@@ -242,7 +256,7 @@ export function restHtml(run) {
   return `${topBar(run)}<div class="panel">
     <h2>🔥 Cold Brazier</h2>
     <p>A rest site between the drowned floors. Heal, or sharpen what you carry. (♥ ${run.hp}/${run.maxHp})</p>
-    <button class="choicebtn" data-action="rest-heal">😴 Rest — heal ${run.ascension >= 2 ? '26%' : '35%'} HP</button>
+    <button class="choicebtn" data-action="rest-heal">😴 Rest — heal ${run.ascension >= 2 ? '32%' : '45%'} HP</button>
     <button class="choicebtn" data-action="rest-upgrade">⚒ Smith — upgrade a card</button>
   </div>${logHtml(run)}`;
 }
@@ -275,11 +289,11 @@ export function deckPickHtml(run, app) {
 export function endHtml(run, won) {
   const s = run.stats;
   const mins = Math.max(1, Math.round((Date.now() - s.startedAt) / 60000));
-  const score = run.floor * 100 + s.kills * 25 + s.damage + (won ? 2000 : 0) + run.hp * 5;
+  const score = scoreRun(run, won);
   return `<div class="endtitle">${won ? '🌅 DAWN BREAKS' : '🕯 THE LANTERN DIES'}</div>
     <p class="subtitle">${won
-      ? `The Heart of the Gloamspire stills, and ${esc(run.cls.name)} climbs into morning.`
-      : `${esc(run.cls.name)} fell on floor ${run.floor + 1} of ${esc(ACTS[run.act].name)}. The spire keeps the deck.`}</p>
+      ? `The Drowned Dawn rises, and ${esc(run.cls.name)} climbs into morning. Or keep descending — Endless loops the spire for score.`
+      : `${esc(run.cls.name)} fell on floor ${run.floor + 1} of ${esc(ACTS[run.act].name)}${run.loop ? ` (Endless loop ${run.loop})` : ''}. The spire keeps the deck.`}</p>
     <div class="stats">
       <div class="stat"><b>${score}</b>Score</div>
       <div class="stat"><b>${run.floor + 1}</b>Floors</div>
@@ -287,14 +301,65 @@ export function endHtml(run, won) {
       <div class="stat"><b>${s.damage}</b>Damage dealt</div>
       <div class="stat"><b>${s.cards}</b>Cards played</div>
       <div class="stat"><b>×${s.bestChain ?? 0}</b>Best chain</div>
+      <div class="stat"><b>${s.bosses ?? 0}</b>Bosses felled</div>
       <div class="stat"><b>${run.deck.length}</b>Deck size</div>
       <div class="stat"><b>${run.relics.length}</b>Relics</div>
       <div class="stat"><b>${run.familiar ? `${run.familiar.glyph} Lv${run.familiar.level}` : '—'}</b>Familiar</div>
       <div class="stat"><b>${s.chimes ?? 0}</b>Chimes</div>
+      <div class="stat"><b>${s.burnDamage ?? 0}</b>Burn damage</div>
+      <div class="stat"><b>${s.scrapSpent ?? 0}</b>Scrap spent</div>
+      <div class="stat"><b>${s.echoes ?? 0}</b>Echoes</div>
+      <div class="stat"><b>${run.loop ?? 0}</b>Endless loops</div>
       <div class="stat"><b>${mins}m</b>Run time</div>
     </div>
     <div class="helpbox achievements"><b>🏆 Achievements earned this descent:</b>
       ${earnedAchievements(run, won).map((a) => `<span class="ach got" title="${esc(a.text)}">${a.glyph} ${esc(a.name)}</span>`).join(' ') || 'none yet — the spire remembers'}</div>
-    <p style="text-align:center"><button class="bigbtn" data-action="again">↻ New descent (seed ${esc(run.seed)})</button></p>
+    <p style="text-align:center">
+      ${won ? '<button class="bigbtn" data-action="endless">♾ Endless Descent — loop the spire</button> ' : ''}
+      <button class="bigbtn" data-action="again">↻ New descent (seed ${esc(run.seed)})</button>
+      <button class="bigbtn" data-action="codex">📖 Codex</button></p>
     ${logHtml(run)}`;
+}
+
+// Codex: lore, keyword glossary, bestiary/relic/potion catalogues,
+// daily mutators, achievements and run history — the meta screen.
+export function codexHtml(app) {
+  const foes = ACTS.reduce((n, a) => n + a.normals.length + a.elites.length + 1, 0);
+  const keywords = [
+    ['⛓ Chain', 'Cards after the first each turn hit harder; ×3 draws, ×5 grants Energy.'],
+    ['🔔 Resonance', 'At 4 stacks, chime: 7 damage to ALL foes, draw 1.'],
+    ['🔥 Burn', 'Ticks for its stacks at the enemy turn, then decays by 1.'],
+    ['⚙ Scrap', 'Banked resource; spender cards cash in ALL of it at once.'],
+    ['🎲 Gambit', '50% chance (65% with the coin) to deal double damage.'],
+    ['🧛 Siphon', 'Heal when the card deals damage.'],
+    ['🧂 Cleanse', 'Shed Weak/Vulnerable; exhaust curses in hand.'],
+    ['🪞 Echo', 'A copy returns to hand once.'],
+    ['👻 Ethereal', 'Exhausts if still in hand at end of turn.'],
+    ['✦ Retain / Innate', 'Retain stays in hand; Innate opens every fight.'],
+    ['☀ Boss Phases', 'Phase II at ½ HP, III at ¼, IV at ⅛ — shell, fury, mend.'],
+    ['♾ Endless', 'Beat Act IV, then loop the spire with scaling foes for score.'],
+  ];
+  const history = (app.history ?? []).slice(0, 8);
+  const best = history.reduce((a, h) => Math.max(a, h.score ?? 0), 0);
+  return `<h1 class="title" style="font-size:40px">📖 THE GLOAMSPIRE CODEX</h1>
+    <p class="subtitle">${CLASSES.length} classes · ${CARDS.length} cards · ${ACTS.length} acts · ${foes} foes · ${RELICS.length} relics · ${POTIONS.length} potions · ${EVENTS.length} events · ${ELITE_MODS.length} elite modifiers · ${ACHIEVEMENTS.length} achievements</p>
+    <div class="codexgrid">
+      <div class="codexbox"><h3>🗝 Keywords & systems</h3>
+        ${keywords.map(([k, v]) => `<div class="codexrow"><b>${k}</b><span>${esc(v)}</span></div>`).join('')}</div>
+      <div class="codexbox"><h3>🌊 Lore of the spire</h3>
+        ${LORE.map((l) => `<div class="codexrow"><b>${l.glyph} ${esc(l.title)}</b><span>${esc(l.body)}</span></div>`).join('')}</div>
+      <div class="codexbox"><h3>👑 Acts & bosses</h3>
+        ${ACTS.map((a) => `<div class="codexrow"><b>${esc(a.name)}</b><span>${a.boss.glyph} ${esc(a.boss.name)} · ${a.normals.length} normals · ${a.elites.length} elites</span></div>`).join('')}
+        <h3 style="margin-top:12px">📅 Daily mutators</h3>
+        ${MUTATORS.map((m) => `<div class="codexrow"><b>${m.glyph} ${esc(m.name)}</b><span>${esc(m.text)}</span></div>`).join('')}</div>
+      <div class="codexbox"><h3>🏆 Achievements (${(app.achievements ?? []).length}/${ACHIEVEMENTS.length})</h3>
+        <div class="achievements">${ACHIEVEMENTS.map((a) => {
+          const got = (app.achievements ?? []).includes(a.id);
+          return `<span class="ach ${got ? 'got' : ''}" title="${esc(a.text)}">${a.glyph} ${esc(a.name)}</span>`;
+        }).join(' ')}</div>
+        <h3 style="margin-top:12px">🕯 Run history ${best ? `· best score ${best}` : ''}</h3>
+        ${history.length ? history.map((h) => `<div class="codexrow"><b>${h.won ? '🌅' : '🕯'} ${esc(h.cls)}</b><span>floor ${h.floor} · score ${h.score} · chain ×${h.chain} · ${esc(h.at ?? '')}</span></div>`).join('')
+          : '<div class="codexrow"><span>No descents recorded yet — the spire is waiting.</span></div>'}</div>
+    </div>
+    <p style="text-align:center;margin-top:14px"><button class="bigbtn" data-action="codex-close">← Back</button></p>`;
 }

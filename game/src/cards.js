@@ -3,31 +3,49 @@
 // fx keys: dmg hits block draw energy vuln weak poison str dex heal
 //          aoe exhaust self gold regen thorns ward insight curseAdd
 //          resonate (build toward a chime) · keywords: retain, innate
+// v4 fx: burn (stacks tick down each enemy turn), scrap (combat
+// resource spent by scrapDmg/scrapBlock cards), gambit (50% double
+// damage), siphon (heal when the card deals damage), cleanse (shed
+// Weak/Vulnerable, exhaust curses in hand).
+// v4 keywords: echo (a copy returns to hand once), ethereal (exhausts
+// if still in hand at end of turn).
 
 export const CLASSES = [
   {
     id: 'knight', name: 'Lantern Knight', glyph: '♞', hue: 42,
     blurb: 'A warden of the last lit stair. Big blocks, heavier replies, and a lantern that never quite goes out.',
-    hp: 82, gold: 99, relic: 'lantern',
+    hp: 92, gold: 99, relic: 'lantern',
     deck: ['cleave-strike', 'cleave-strike', 'cleave-strike', 'cleave-strike', 'bulwark', 'bulwark', 'bulwark', 'bulwark', 'lantern-swing', 'oathbound'],
   },
   {
     id: 'alchemist', name: 'Thorn Alchemist', glyph: '⚗', hue: 130,
     blurb: 'Brews venom from spire-thorn and patience. Poison stacks while the thorns do the arguing.',
-    hp: 68, gold: 99, relic: 'thornvial',
+    hp: 76, gold: 99, relic: 'thornvial',
     deck: ['prick', 'prick', 'prick', 'prick', 'barkskin', 'barkskin', 'barkskin', 'barkskin', 'venom-dart', 'briar-mantle'],
   },
   {
     id: 'oracle', name: 'Tide Oracle', glyph: '☾', hue: 205,
     blurb: 'Reads the flood that drowned the lower spire. Draws deep, strikes in flurries, drowns the rest.',
-    hp: 70, gold: 120, relic: 'tideglass',
+    hp: 80, gold: 120, relic: 'tideglass',
     deck: ['ripple', 'ripple', 'ripple', 'ripple', 'undertow', 'undertow', 'undertow', 'undertow', 'moon-reading', 'double-current'],
   },
   {
     id: 'cantor', name: 'Gloam Cantor', glyph: '🎶', hue: 318,
     blurb: 'Sings the spire back to sleep, one tolling verse at a time. Builds Resonance until the whole room chimes.',
-    hp: 74, gold: 110, relic: 'cantor-bell',
+    hp: 82, gold: 110, relic: 'cantor-bell',
     deck: ['hymn-note', 'hymn-note', 'hymn-note', 'hymn-note', 'veil-psalm', 'veil-psalm', 'veil-psalm', 'veil-psalm', 'tolling-word', 'choir-ward'],
+  },
+  {
+    id: 'duelist', name: 'Ash Duelist', glyph: '🗡', hue: 12,
+    blurb: 'Fights with a blade still warm from the fire that took her house. Burn stacks, gambits pay, nothing is safe — least of all her.',
+    hp: 74, gold: 110, relic: 'ember-sigil',
+    deck: ['ember-cut', 'ember-cut', 'ember-cut', 'ember-cut', 'ash-guard', 'ash-guard', 'ash-guard', 'ash-guard', 'spark-lunge', 'cinder-step'],
+  },
+  {
+    id: 'tinker', name: 'Clockwork Tinker', glyph: '⚙', hue: 48,
+    blurb: 'Salvages the drowned machinery of the spire and spends it mid-fight. Every broken bell is ammunition: bank Scrap, then cash it in.',
+    hp: 82, gold: 130, relic: 'gearheart',
+    deck: ['rivet-shot', 'rivet-shot', 'rivet-shot', 'rivet-shot', 'plate-up', 'plate-up', 'plate-up', 'plate-up', 'salvage', 'overclock'],
   },
 ];
 
@@ -35,7 +53,7 @@ const C = (id, n, c, t, r, cls, g, fx, extra = {}) => ({ id, n, c, t, r, cls, g,
 
 export const CARDS = [
   // --- starters ---
-  C('cleave-strike', 'Cleave Strike', 1, 'attack', 'starter', 'knight', '⚔', { dmg: 8 }),
+  C('cleave-strike', 'Cleave Strike', 1, 'attack', 'starter', 'knight', '⚔', { dmg: 9 }),
   C('bulwark', 'Bulwark', 1, 'skill', 'starter', 'knight', '🛡', { block: 6 }),
   C('lantern-swing', 'Lantern Swing', 1, 'attack', 'starter', 'knight', '🏮', { dmg: 5, vuln: 1 }),
   C('oathbound', 'Oathbound', 1, 'skill', 'starter', 'knight', '✦', { block: 4, draw: 1 }),
@@ -43,7 +61,7 @@ export const CARDS = [
   C('barkskin', 'Barkskin', 1, 'skill', 'starter', 'alchemist', '🪵', { block: 5 }),
   C('venom-dart', 'Venom Dart', 0, 'attack', 'starter', 'alchemist', '🎯', { dmg: 3, poison: 3, exhaust: 1 }),
   C('briar-mantle', 'Briar Mantle', 1, 'skill', 'starter', 'alchemist', '🌵', { block: 5, thorns: 1 }),
-  C('ripple', 'Ripple Cut', 1, 'attack', 'starter', 'oracle', '🌊', { dmg: 7, hits: 1 }),
+  C('ripple', 'Ripple Cut', 1, 'attack', 'starter', 'oracle', '🌊', { dmg: 8, hits: 1 }),
   C('undertow', 'Undertow', 1, 'skill', 'starter', 'oracle', '🌀', { block: 7, draw: 1 }),
   C('moon-reading', 'Moon Reading', 0, 'skill', 'starter', 'oracle', '🌙', { draw: 2, exhaust: 1 }),
   C('double-current', 'Double Current', 1, 'attack', 'starter', 'oracle', '〰', { dmg: 3, hits: 2 }),
@@ -125,6 +143,48 @@ export const CARDS = [
   C('tide-anchor', 'Tide Anchor', 1, 'skill', 'common', 'oracle', '⚓', { block: 8, draw: 1 }, { retain: 1 }),
   C('opening-verse', 'Opening Verse', 0, 'skill', 'common', 'cantor', '📜', { resonate: 2, draw: 1, exhaust: 1 }, { innate: 1 }),
 
+  // --- v4 starters: Ash Duelist (Burn + Gambit) & Clockwork Tinker (Scrap) ---
+  C('ember-cut', 'Ember Cut', 1, 'attack', 'starter', 'duelist', '🔥', { dmg: 6, burn: 2 }),
+  C('ash-guard', 'Ash Guard', 1, 'skill', 'starter', 'duelist', '🌫', { block: 6 }),
+  C('spark-lunge', 'Spark Lunge', 0, 'attack', 'starter', 'duelist', '✨', { dmg: 5, gambit: 1, exhaust: 1 }),
+  C('cinder-step', 'Cinder Step', 1, 'skill', 'starter', 'duelist', '👣', { block: 4, draw: 1, burn: 1 }),
+  C('rivet-shot', 'Rivet Shot', 1, 'attack', 'starter', 'tinker', '🔩', { dmg: 8, scrap: 1 }),
+  C('plate-up', 'Plate Up', 1, 'skill', 'starter', 'tinker', '🛡', { block: 5, scrap: 1 }),
+  C('salvage', 'Salvage', 0, 'skill', 'starter', 'tinker', '🧲', { scrap: 3, exhaust: 1 }),
+  C('overclock', 'Overclock', 1, 'skill', 'starter', 'tinker', '⏩', { energy: 1, draw: 1, self: 2 }),
+
+  // --- duelist pool: Burn stacking, gambits, siphon finishers ---
+  C('pyre-dance', 'Pyre Dance', 1, 'attack', 'common', 'duelist', '💃', { dmg: 5, hits: 2, burn: 1 }),
+  C('wildfire-verse', 'Wildfire Verse', 2, 'attack', 'uncommon', 'duelist', '🌋', { dmg: 6, burn: 3, aoe: 1 }),
+  C('all-in', 'All In', 2, 'attack', 'rare', 'duelist', '🎲', { dmg: 14, gambit: 1 }, { cheapUp: 1 }),
+  C('ashen-veil', 'Ashen Veil', 1, 'skill', 'common', 'duelist', '🌫', { block: 7, weak: 1, aoe: 1 }),
+  C('blood-ember', 'Blood Ember', 1, 'attack', 'uncommon', 'duelist', '🩸', { dmg: 9, siphon: 4 }),
+  C('phoenix-stance', 'Phoenix Stance', 2, 'power', 'rare', 'duelist', '🦅', { str: 1, regen: 2, thorns: 1 }),
+  C('smoulder', 'Smoulder', 0, 'skill', 'common', 'duelist', '♨', { burn: 3, exhaust: 1 }, { ethereal: 1 }),
+  C('final-flare', 'Final Flare', 3, 'attack', 'rare', 'duelist', '☀', { dmg: 12, burn: 5, aoe: 1, exhaust: 1 }),
+
+  // --- tinker pool: bank Scrap, spend it all at once ---
+  C('scrap-cannon', 'Scrap Cannon', 2, 'attack', 'uncommon', 'tinker', '💣', { dmg: 6, scrapDmg: 3 }),
+  C('bulwark-engine', 'Bulwark Engine', 2, 'skill', 'uncommon', 'tinker', '🏗', { block: 6, scrapBlock: 3 }),
+  C('magnet-storm', 'Magnet Storm', 1, 'attack', 'common', 'tinker', '🧲', { dmg: 5, hits: 2, scrap: 2 }),
+  C('grand-design', 'The Grand Design', 3, 'power', 'rare', 'tinker', '📐', { str: 1, dex: 1, insight: 1 }),
+  C('patch-job', 'Patch Job', 1, 'skill', 'common', 'tinker', '🩹', { heal: 6, scrap: 2, exhaust: 1 }),
+  C('recursive-gear', 'Recursive Gear', 1, 'attack', 'rare', 'tinker', '♻', { dmg: 6, scrap: 1 }, { echo: 1 }),
+  C('steam-vent', 'Steam Vent', 1, 'attack', 'common', 'tinker', '💨', { dmg: 6, weak: 1, aoe: 1 }),
+  C('doomsday-clock', 'Doomsday Clock', 3, 'attack', 'rare', 'tinker', '🕰', { dmg: 10, scrapDmg: 4, aoe: 1, exhaust: 1 }),
+
+  // --- v4 shared pool: Echo / Ethereal / Cleanse for every class ---
+  C('mirror-shard', 'Mirror Shard', 1, 'attack', 'uncommon', 'any', '🪞', { dmg: 6 }, { echo: 1 }),
+  C('ghost-lantern', 'Ghost Lantern', 0, 'skill', 'uncommon', 'any', '👻', { block: 8, draw: 1 }, { ethereal: 1 }),
+  C('purifying-rain', 'Purifying Rain', 1, 'skill', 'common', 'any', '🌧', { cleanse: 1, heal: 4, exhaust: 1 }),
+  C('second-dawn', 'Second Dawn', 2, 'skill', 'rare', 'any', '🌅', { heal: 10, draw: 2, exhaust: 1 }, { innate: 1 }),
+  C('oath-of-ashes', 'Oath of Ashes', 1, 'attack', 'common', 'any', '🔥', { dmg: 7, burn: 2 }),
+  C('scrap-shield', 'Scrap Shield', 1, 'skill', 'common', 'any', '🛡', { block: 5, scrap: 2 }),
+  C('double-or-nothing', 'Double or Nothing', 1, 'attack', 'uncommon', 'any', '🃏', { dmg: 9, gambit: 1 }),
+  C('vampiric-waltz', 'Vampiric Waltz', 2, 'attack', 'uncommon', 'any', '🧛', { dmg: 8, hits: 2, siphon: 3 }),
+  C('echoing-bell', 'Echoing Bell', 1, 'skill', 'rare', 'any', '🔔', { block: 6, resonate: 1 }, { echo: 1 }),
+  C('dawnbreaker', 'Dawnbreaker', 3, 'attack', 'rare', 'any', '🌄', { dmg: 18, vuln: 2, burn: 2 }, { retain: 1 }),
+
   // --- curses & status (added by enemies and events) ---
   C('doubt', 'Doubt', 0, 'curse', 'curse', 'any', '❓', { unplayable: 1 }),
   C('spore-rot', 'Spore Rot', 0, 'status', 'curse', 'any', '🦠', { unplayable: 1, rot: 1 }),
@@ -144,6 +204,11 @@ export function upgradedFx(card, up) {
   if (fx.gold) fx.gold += 10;
   if (fx.chainDmg) fx.chainDmg += 1;
   if (fx.chainBlock) fx.chainBlock += 1;
+  if (fx.burn) fx.burn += 1;
+  if (fx.scrap) fx.scrap += 1;
+  if (fx.scrapDmg) fx.scrapDmg += 1;
+  if (fx.scrapBlock) fx.scrapBlock += 1;
+  if (fx.siphon) fx.siphon += 2;
   return fx;
 }
 
@@ -173,8 +238,17 @@ export function describeCard(card, up) {
   if (fx.chainDmg) parts.push(`Chain: +${fx.chainDmg} damage per card played before it this turn.`);
   if (fx.chainBlock) parts.push(`Chain: +${fx.chainBlock} Block per card played before it this turn.`);
   if (fx.resonate) parts.push(`Resonate ${fx.resonate} (4 = chime: 7 dmg to ALL, draw 1).`);
+  if (fx.burn) parts.push(`Apply ${fx.burn} Burn${fx.aoe ? ' to all' : ''} (ticks down each enemy turn).`);
+  if (fx.scrap) parts.push(`Gain ${fx.scrap} Scrap.`);
+  if (fx.scrapDmg) parts.push(`Spend ALL Scrap: +${fx.scrapDmg} damage per Scrap.`);
+  if (fx.scrapBlock) parts.push(`Spend ALL Scrap: +${fx.scrapBlock} Block per Scrap.`);
+  if (fx.gambit) parts.push('Gambit: 50% chance to deal double damage.');
+  if (fx.siphon) parts.push(`Siphon: heal ${fx.siphon} HP if this deals damage.`);
+  if (fx.cleanse) parts.push('Cleanse: shed Weak/Vulnerable, exhaust curses in hand.');
   if (card.retain) parts.push('Retain.');
   if (card.innate) parts.push('Innate.');
+  if (card.echo) parts.push('Echo (a copy returns to hand).');
+  if (card.ethereal) parts.push('Ethereal (exhausts if unplayed).');
   if (fx.self) parts.push(`Lose ${fx.self} HP.`);
   if (fx.exhaust) parts.push('Exhaust.');
   return parts.join(' ');

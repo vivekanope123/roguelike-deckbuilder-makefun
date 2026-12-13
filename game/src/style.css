@@ -326,3 +326,35 @@ h1.title {
 .mapwrap { height: 402px; }
 .maphead { margin-top: 8px; font-size: 24px; }
 .maplegend { margin-top: 18px; }
+
+/* ---- v4: six classes, codex, burn/scrap meters, endless ---- */
+.classes { grid-template-columns: repeat(3, 1fr); gap: 13px; }
+.classcard { padding: 13px 14px; }
+.classcard .glyph { font-size: 46px; }
+.classcard h2 { font-size: 22px; }
+.classcard p { min-height: 62px; font-size: 14px; }
+.stchip.burn { color: #ffb37a; border-color: #e07a2a; background: rgba(58,28,8,.85); }
+.combo.scrap { border-color: #8a6420; }
+.combo.scrap.hot { border-color: #e8b64c; color: #ffe9b0; box-shadow: 0 0 18px rgba(232,182,76,.5); }
+.codexgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 1180px; margin: 4px auto; }
+.codexbox { background: var(--panel); border: 1.5px solid var(--edge); border-radius: 14px; padding: 14px 18px; text-align: left; }
+.codexbox h3 { color: var(--gold); font-size: 19px; margin-bottom: 8px; }
+.codexrow { display: flex; gap: 10px; padding: 3.5px 0; border-bottom: 1px solid rgba(74,63,102,.35); font-size: 13.5px; line-height: 1.35; }
+.codexrow b { color: var(--ink); white-space: nowrap; min-width: 138px; }
+.codexrow span { color: var(--dim); }
+.foe .portrait, .hero .portrait { animation: arenaGlow 3.2s ease-in-out infinite; }
+@keyframes arenaGlow { 0%,100% { box-shadow: 0 12px 26px rgba(0,0,0,.5); } 50% { box-shadow: 0 12px 30px rgba(0,0,0,.5), 0 0 22px rgba(232,182,76,.22); } }
+.hand .card { transition: transform .13s, box-shadow .13s; }
+.stats { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 1100px) { .classes { grid-template-columns: repeat(2, 1fr); } .codexgrid { grid-template-columns: 1fr; } }
+
+/* v4.1 fit: three meters + piles inside 720p, codex denser */
+.topbar { flex-wrap: wrap; overflow: visible; }
+.playerline { flex-wrap: wrap; gap: 8px; }
+.combo { font-size: 14px; padding: 5px 10px; }
+.combo small { display: none; }
+.combo .pip { width: 11px; height: 11px; }
+.energy { width: 52px; height: 52px; font-size: 21px; }
+#endturn { padding: 9px 18px; font-size: 17px; }
+.codexrow { font-size: 12.5px; padding: 2.5px 0; }
+.codexbox { padding: 11px 16px; }

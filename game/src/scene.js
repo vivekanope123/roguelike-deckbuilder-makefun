@@ -17,6 +17,8 @@ export function actBackdropSvg(actIndex, kind = 'combat') {
     { sky: '#12283e', far: '#1d3a4a', near: '#0d1b28', glow: '#7fd4c1', moon: '#d9f2e4' },
     { sky: '#16281c', far: '#27402a', near: '#0e1a10', glow: '#b6f09c', moon: '#f2e6c8' },
     { sky: '#241539', far: '#33254d', near: '#150c26', glow: '#e8b64c', moon: '#ffe9b0' },
+    // Act IV — the Sunken Dawn: ember sky, a sun rising underwater.
+    { sky: '#3a1c14', far: '#4a2c1d', near: '#1d0f0a', glow: '#ff9a5c', moon: '#ffd9a0' },
   ];
   const p = palettes[actIndex] ?? palettes[0];
   const boss = kind === 'boss';
@@ -39,14 +41,34 @@ export function actBackdropSvg(actIndex, kind = 'combat') {
     const y = 338 + i * 7, w = 60 + ((i * 137) % 240), x = (i * 211) % 980;
     ripples += `<rect x="${x}" y="${y}" width="${w}" height="2.4" rx="1.2" fill="${p.glow}" opacity="${0.34 - i * 0.03}"/>`;
   }
+  // v4 painted upgrades: starfield, god-rays from the moon/sun, and
+  // hanging banners in the act glow colour.
+  let stars = '';
+  for (let i = 0; i < 42; i++) {
+    const x = (i * 173 + actIndex * 61) % 1200, y = (i * 47) % 190;
+    stars += `<circle cx="${x}" cy="${y}" r="${i % 4 === 0 ? 2 : 1.2}" fill="#ffffff" opacity="${0.25 + (i % 5) * 0.12}"/>`;
+  }
+  const sunX = boss ? 600 : 1010, sunY = boss ? 92 : 74;
+  let rays = '';
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + actIndex * 0.4;
+    rays += `<line x1="${sunX}" y1="${sunY}" x2="${sunX + Math.cos(a) * 340}" y2="${sunY + Math.sin(a) * 240}" stroke="${p.glow}" stroke-width="${actIndex === 3 ? 10 : 5}" opacity="${actIndex === 3 ? 0.13 : 0.07}"/>`;
+  }
+  let banners = '';
+  for (let i = 0; i < 4; i++) {
+    const x = 150 + i * 300;
+    banners += `<path d="M${x} 0 L${x + 44} 0 L${x + 44} 96 L${x + 22} 78 L${x} 96 Z" fill="${p.far}" stroke="${p.glow}" stroke-width="1.4" opacity="0.85"/>
+      <circle cx="${x + 22}" cy="34" r="11" fill="none" stroke="${p.glow}" stroke-width="2" opacity="0.9"/>`;
+  }
   return `<svg class="backdrop" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs><linearGradient id="sky${actIndex}${kind}" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="${p.sky}"/><stop offset="0.72" stop-color="${p.far}"/>
       <stop offset="1" stop-color="${p.near}"/></linearGradient></defs>
     <rect width="1200" height="400" fill="url(#sky${actIndex}${kind})"/>
-    <circle cx="${boss ? 600 : 1010}" cy="${boss ? 92 : 74}" r="${boss ? 58 : 42}" fill="${p.moon}" opacity="0.92"/>
-    <circle cx="${boss ? 578 : 994}" cy="${boss ? 80 : 64}" r="${boss ? 50 : 36}" fill="${p.sky}" opacity="0.55"/>
-    ${arches}${plain ? '' : lanterns}
+    ${stars}${rays}
+    <circle cx="${sunX}" cy="${sunY}" r="${boss ? 58 : 42}" fill="${p.moon}" opacity="0.92"/>
+    ${actIndex === 3 ? '' : `<circle cx="${boss ? 578 : 994}" cy="${boss ? 80 : 64}" r="${boss ? 50 : 36}" fill="${p.sky}" opacity="0.55"/>`}
+    ${arches}${plain ? banners : lanterns}
     <rect y="328" width="1200" height="72" fill="${p.near}"/>
     <rect y="328" width="1200" height="3" fill="${p.glow}" opacity="0.5"/>${ripples}
   </svg>`;

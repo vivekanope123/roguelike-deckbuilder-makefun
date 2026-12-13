@@ -66,6 +66,27 @@ export const ACTS = [
     boss: F('gloam-heart', 'Heart of the Gloamspire', '🫀', 280, 345,
       [hit(19), hit(9, 3, 'Pulse ×3'), curse('lead-weight', 'Crushing Dark'), guard(22, 'Obsidian Shell'), buff(4, 'Awakening'), hit(30, 1, 'Extinction')], 'boss'),
   },
+  {
+    // Act IV (v4): below the Heart, where the drowned dawn is kept.
+    // Beating it ends the run; Endless Descent then loops the spire
+    // with scaling foes for score-chasers.
+    name: 'Act IV — The Sunken Dawn', tint: '#4a2c1d',
+    normals: [
+      F('dawn-husk', 'Dawn Husk', '🌅', 64, 28, [hit(14), hit(8, 2, 'First Light ×2'), hex(1, 1, 'Blinding')]),
+      F('ember-choir', 'Ember Choir', '🎤', 58, 8, [hit(7, 3, 'Cinder Verse ×3'), buff(2, 'Stoke'), hit(17, 1, 'Crescendo')]),
+      F('gear-wraith', 'Gear Wraith', '⚙', 70, 46, [guard(14, 'Rust Veil'), hit(15), hit(9, 2, 'Sawteeth ×2')]),
+      F('ash-seraph', 'Ash Seraph', '🪽', 66, 18, [hit(16), curse('doubt', 'Burnt Scripture'), hit(10, 2, 'Wing of Coals ×2')]),
+      F('tide-leviathan', 'Tide Leviathan Pup', '🐋', 84, 195, [hit(18), guard(16, 'Blubber'), hit(11, 2, 'Tail Sweep ×2')]),
+      F('mirror-duelist', 'The Mirror Duelist', '🪞', 62, 280, [hit(9, 2, 'Your Own Moves ×2'), buff(3, 'Study You'), hit(20, 1, 'Riposte')]),
+    ],
+    elites: [
+      F('sun-eater', 'The Sun-Eater', '🌑', 168, 30, [hit(20), hex(2, 1, 'Eclipse'), hit(11, 3, 'Corona ×3'), buff(3, 'Swallow Light')], 'elite'),
+      F('clockwork-saint', 'Clockwork Saint', '🕰', 158, 48, [guard(20, 'Brass Halo'), hit(13, 2, 'Chime ×2'), curse('lead-weight', 'Crushing Hour'), hit(26, 1, 'Final Hour')], 'elite'),
+      F('queen-of-ashes', 'Queen of Ashes', '👑', 176, 355, [hit(12, 2, 'Ash Lances ×2'), curse('spore-rot', 'Ash Rot'), buff(3, 'Coronation'), hit(28, 1, 'Pyre Decree')], 'elite'),
+    ],
+    boss: F('drowned-dawn', 'The Drowned Dawn Itself', '🌄', 340, 24,
+      [hit(21), hit(10, 3, 'First Rays ×3'), hex(1, 2, 'Too Bright'), guard(26, 'Horizon Shell'), buff(4, 'Rising'), hit(34, 1, 'Sunrise')], 'boss'),
+  },
 ];
 
 // Familiars: one companion per class, acting every turn and levelling
@@ -75,7 +96,24 @@ export const FAMILIARS = {
   alchemist: { name: 'Thorn Sprite', glyph: '🧚', kind: 'venom', text: 'Poisons ALL foes each turn.' },
   oracle: { name: 'Tide Eel', glyph: '🐍', kind: 'tide', text: 'Grants Block each turn; draws every 3rd turn.' },
   cantor: { name: 'Bell Bat', glyph: '🦇', kind: 'chime', text: 'Gains 1 Resonance and nips a foe each turn.' },
+  duelist: { name: 'Cinder Fox', glyph: '🦊', kind: 'ember', text: 'Sets the strongest foe Burning each turn.' },
+  tinker: { name: 'Scrap Sprite', glyph: '🤖', kind: 'scrap', text: 'Salvages Scrap each turn; zaps a foe every 3rd turn.' },
 };
+
+// Codex lore: short entries unlocked in the Codex screen, one per act
+// and per system, so the spire's story is readable between descents.
+export const LORE = [
+  { title: 'The Drowning', glyph: '🌊', body: 'The spire was a lighthouse for a sea that rose indoors. Keepers lit the stair, then the galleries, then the crown — and the water followed the light up.' },
+  { title: 'The Ninth Bell', glyph: '🛎', body: 'Eight bells marked the hours. The ninth marked the hour that never came: dawn. Its keeper still tolls for a sunrise the water stole.' },
+  { title: 'The Thorn Galleries', glyph: '🌹', body: 'The Queen planted briars against the flood and the briars agreed, then kept growing. Her court is beautiful, patient, and entirely thorns.' },
+  { title: 'The Heart', glyph: '🫀', body: 'At the crown the spire grew a heart to pump the sea back down. It beats in the dark, and everything with teeth beats with it.' },
+  { title: 'Below the Heart', glyph: '🌄', body: 'Dawn did not vanish. It sank, and waits below the Heart, drowned but lit — Act IV, where the first light fights back.' },
+  { title: 'The Chain', glyph: '⛓', body: 'Old keepers sequenced their lantern swings: third swing lit the next room, fifth rang the stair. Sequence is still power here.' },
+  { title: 'Resonance', glyph: '🔔', body: 'Sing four true notes in the spire and the stone answers. Cantors call it a chime. The foes call it the worst sound in the world.' },
+  { title: 'Burn & Scrap', glyph: '🔥', body: 'Duelists carry fire that keeps eating. Tinkers carry the spire itself, in pieces, and spend it. Both are ways of refusing to drown quietly.' },
+  { title: 'Familiars', glyph: '🐾', body: 'Every climber is adopted. The pup, the sprite, the eel, the bat, the fox, the little machine — the spire sends company to those who descend.' },
+  { title: 'Ascension', glyph: '👑', body: 'Win, and the spire remembers your shape. Next time it is hungrier: eight Ascensions of sharper teeth for those who ask.' },
+];
 
 export const RELICS = [
   { id: 'lantern', name: 'Everlit Lantern', glyph: '🏮', text: 'Start each combat with 6 Block.' },
@@ -102,6 +140,14 @@ export const RELICS = [
   { id: 'dawn-medal', name: 'Dawn Medal', glyph: '🏅', text: 'Heal 8 HP after elite and boss victories.' },
   { id: 'gamblers-die', name: "Gambler's Die", glyph: '🎲', text: 'Elites and bosses drop 15 extra gold.' },
   { id: 'paper-crane', name: 'Paper Crane', glyph: '🕊', text: 'The first card you play each combat costs 0.' },
+  { id: 'ember-sigil', name: 'Ember Sigil', glyph: '🔥', text: 'Enemies start combat with 2 Burn.' },
+  { id: 'gearheart', name: 'Gearheart', glyph: '⚙', text: 'Start each combat with 3 Scrap.' },
+  { id: 'ashen-crown', name: 'Ashen Crown', glyph: '👑', text: 'Burn ticks deal +1 damage.' },
+  { id: 'scrap-magnet', name: 'Scrap Magnet', glyph: '🧲', text: 'Gain 1 Scrap at the start of each turn.' },
+  { id: 'echo-chamber', name: 'Echo Chamber', glyph: '🪞', text: 'The first Echo copy each combat costs 0.' },
+  { id: 'dawn-shard', name: 'Dawn Shard', glyph: '🌅', text: 'Heal 3 HP at the start of each combat.' },
+  { id: 'gambit-coin', name: "Gambit's Coin", glyph: '🃏', text: 'Gambit cards win their coin flip 65% of the time.' },
+  { id: 'bottomless-bell', name: 'Bottomless Bell', glyph: '🔔', text: 'Resonance chimes deal 10 damage instead of 7.' },
 ];
 
 // Elite modifiers: one is rolled onto every elite, shown in its name
@@ -115,6 +161,10 @@ export const ELITE_MODS = [
   { id: 'thorned', name: 'Thorned', glyph: '🌵', text: 'Reflects 3 damage when struck.' },
   { id: 'vampiric', name: 'Vampiric', glyph: '🧛', text: 'Heals for half the damage it deals.' },
   { id: 'greedy', name: 'Greedy', glyph: '💰', text: 'Steals 5 gold each time it hits you.' },
+  { id: 'burning', name: 'Burning', glyph: '🔥', text: 'Its hits also set your hand ablaze: +1 Weak on you.' },
+  { id: 'rusted', name: 'Rusted', glyph: '⚙', text: 'Starts combat Vulnerable 2, but hits +3 harder.' },
+  { id: 'mirrored', name: 'Mirrored', glyph: '🪞', text: 'Copies your Strength each turn.' },
+  { id: 'ancient', name: 'Ancient', glyph: '🗿', text: '+30% HP, drops a bonus potion and 40 gold.' },
 ];
 export const RELIC_BY_ID = Object.fromEntries(RELICS.map((r) => [r.id, r]));
 
@@ -129,6 +179,10 @@ export const POTIONS = [
   { id: 'resonance', name: 'Chime Draught', glyph: '🔔', text: 'Gain 3 Resonance.' },
   { id: 'familiar', name: 'Familiar Feast', glyph: '🍖', text: 'Your familiar strikes ALL foes for 8.' },
   { id: 'ward', name: 'Wardwine', glyph: '🍷', text: 'Gain 10 Block and 2 Ward.' },
+  { id: 'burn', name: 'Dragonfire Flask', glyph: '🐉', text: 'Apply 6 Burn to ALL enemies.' },
+  { id: 'scrap', name: 'Scrap Satchel', glyph: '🧲', text: 'Gain 6 Scrap.' },
+  { id: 'echo', name: 'Echo Draught', glyph: '🪞', text: 'Draw 2 cards. Gain 1 Energy.' },
+  { id: 'cleanse', name: 'Purifying Salts', glyph: '🧂', text: 'Cleanse and heal 8 HP.' },
 ];
 export const POTION_BY_ID = Object.fromEntries(POTIONS.map((p) => [p.id, p]));
 
@@ -239,6 +293,60 @@ export const EVENTS = [
       { label: 'Sell a memory — remove a card, gain 40 gold', fx: { removeRandom: 1, gold: 40 } },
       { label: 'Buy thorn tea — heal 20 HP for 30 gold', fx: { gold: -30, heal: 20 } },
       { label: 'Keep your memories', fx: {} },
+    ],
+  },
+  {
+    id: 'ash-duel', title: 'The Ash Duelist\'s Grave', glyph: '🗡',
+    body: 'A duelist\'s blade stands in warm ash, still smouldering years after the fire. It wants one more fight.',
+    choices: [
+      { label: 'Take the blade — add a rare card, lose 7 HP', fx: { rareCard: 1, self: 7 } },
+      { label: 'Bank the coals — gain a potion', fx: { potion: 1 } },
+      { label: 'Bow and pass', fx: {} },
+    ],
+  },
+  {
+    id: 'clockwork-shrine', title: 'Shrine of the Gearheart', glyph: '⚙',
+    body: 'A brass heart beats in a glass case, ticking your name in Morse. The Tinkers left tools beside it.',
+    choices: [
+      { label: 'Wind it — gain a relic, lose 5 HP', fx: { relic: 1, self: 5 } },
+      { label: 'Salvage the tools — gain 75 gold', fx: { gold: 75 } },
+      { label: 'Listen, then leave', fx: {} },
+    ],
+  },
+  {
+    id: 'drowned-dawn', title: 'A Crack of Dawn', glyph: '🌅',
+    body: 'Light leaks through a crack in the spire wall — real dawn, far below. Your lantern leans toward it.',
+    choices: [
+      { label: 'Bask — heal 30% HP', fx: { healPct: 30 } },
+      { label: 'Bottle the light — gain 2 potions\' worth of luck (potion + 40 gold)', fx: { potion: 1, gold: 40 } },
+      { label: 'Shade your eyes and climb', fx: {} },
+    ],
+  },
+  {
+    id: 'echo-well', title: 'The Echo Well', glyph: '🪞',
+    body: 'Shout into the well and your voice returns twice, the second time saying something you have not said yet.',
+    choices: [
+      { label: 'Shout your name — upgrade 2 random cards', fx: { upgradeRandom: 2 } },
+      { label: 'Shout a secret — gain 90 gold, take a Doubt', fx: { gold: 90, curse: 'doubt' } },
+      { label: 'Stay silent', fx: {} },
+    ],
+  },
+  {
+    id: 'familiar-race', title: 'The Familiar Races', glyph: '🐾',
+    body: 'Sprites bet acorns on familiars racing the stair rail. Yours is already stretching.',
+    choices: [
+      { label: 'Enter your familiar — it levels up', fx: { familiarLevel: 1 } },
+      { label: 'Bet 40 gold on yours — double or nothing', fx: { gamble: 40 } },
+      { label: 'Just watch, cheering', fx: {} },
+    ],
+  },
+  {
+    id: 'sunken-casino', title: 'The Sunken Casino', glyph: '🎲',
+    body: 'A roulette wheel turns slowly underwater, attended by a crab in a bow tie. The house edge is literal: the table is tilted.',
+    choices: [
+      { label: 'Bet 60 gold — double or nothing', fx: { gamble: 60 } },
+      { label: 'Buy the crab a drink — gain a rare card for 80 gold', fx: { gold: -80, rareCard: 1 } },
+      { label: 'Keep your gold dry', fx: {} },
     ],
   },
 ];
