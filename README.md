@@ -8,18 +8,20 @@
 
 | Depth | Count |
 |---|---|
-| Classes (own deck + relic each) | 3 — Lantern Knight, Thorn Alchemist, Tide Oracle |
+| Classes (own deck, relic **and familiar** each) | 4 — Lantern Knight, Thorn Alchemist, Tide Oracle, **Gloam Cantor** |
 | Acts, each a branching room map ending at a boss | 3 — The Drowned Stair, The Thorn Galleries, The Gloamspire Crown |
-| Cards (attacks, skills, powers, curses, status, chain-synergy) | 60, all upgradeable |
-| Foes (normals, elites, bosses) | 24 |
-| Elite modifiers (Armored, Frenzied, Regenerating, Gilded, Hexbound) | 5, rolled per elite |
-| Relics | 18 |
-| Potions | 7 |
-| Events with real choices | 8 |
+| Cards (attacks, skills, powers, curses, status, chain + resonance synergy, Retain/Innate keywords) | 78, all upgradeable |
+| Foes (normals, elites, bosses) | 30 |
+| Elite modifiers (Armored, Frenzied, Regenerating, Gilded, Hexbound, Thorned, Vampiric, Greedy) | 8, rolled per elite |
+| Relics | 24 |
+| Potions | 10 |
+| Events with real choices | 12 |
+| Familiars | 4 — Ember Pup, Thorn Sprite, Tide Eel, Bell Bat; act every turn, level to Lv5 |
+| Achievements (meta-progression, kept between visits) | 12 |
 | Ascension difficulties | 4 |
-| Boss phases | every boss enters Phase II at half HP |
+| Boss phases | Phase II at half HP, **Phase III** at quarter HP |
 
-**The Chain system** is the heart of combat: every card after the first in a turn builds your ⛓ Chain — attacks hit harder for each step, **Chain ×3 draws a card, Chain ×5 grants Energy**, and nine chain-synergy cards (Lantern Waltz, Venom Crescendo, Encore!…) scale with how well you sequence the turn. Enemies telegraph every intent — attack, guard, buff, hex, curse — so each turn is a plan, not a guess. Between fights you draft cards, buy relics and potions at the Sunken Stall, thin your deck, upgrade at cold braziers, and gamble at shrines, fountains, choirs and mirror halls. Seeded runs, a **Daily Descent** seed, run history with best-chain records, synthesized sound, and a painted SVG scene layer (act backdrops, hero and foe portraits, card art) — no downloads, no build step, no network.
+**The Chain system** is the heart of combat: every card after the first in a turn builds your ⛓ Chain — attacks hit harder for each step, **Chain ×3 draws a card, Chain ×5 grants Energy**, and nine chain-synergy cards (Lantern Waltz, Venom Crescendo, Encore!…) scale with how well you sequence the turn. The new **Gloam Cantor** sings instead: 🔔 **Resonance** cards build toward a chime — at 4 Resonance the room tolls for 7 damage to ALL foes and a draw — while your **familiar** (Ember Pup bites the weakest foe, Thorn Sprite poisons everyone, Tide Eel coils Block around you, Bell Bat tolls Resonance) acts every turn and **levels up after elite and boss victories**. **Retain** cards stay in hand, **Innate** cards open every fight, bosses escalate through **Phase II and Phase III**, and 12 **achievements** track your descents between visits. Enemies telegraph every intent — attack, guard, buff, hex, curse — so each turn is a plan, not a guess. Between fights you draft cards, buy relics and potions at the Sunken Stall, thin your deck, upgrade at cold braziers, and gamble at shrines, fountains, choirs, bell towers and mirror halls. Seeded runs, a **Daily Descent** seed, run history with best-chain records, synthesized sound, and a painted SVG scene layer (act backdrops, hero and foe portraits, card art) — no downloads, no build step, no network. Balance is verified headlessly: greedy-policy simulations across all four classes and Ascensions (v3 reaches deeper than v2 under the identical policy, no crashes in 2,400 runs).
 
 Controls: click cards and enemies, or keys 1–9 to play a card, ←/→ to target, E/Enter to end turn, D deck, H help, M mute.
 

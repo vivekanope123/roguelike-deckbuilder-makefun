@@ -20,10 +20,12 @@ export const ACTS = [
       F('cistern-rat', 'Cistern Rat', '🐀', 22, 90, [hit(4, 2, 'Gnaw ×2'), hit(6)]),
       F('bell-ringer', 'Drowned Bell-Ringer', '🔔', 40, 45, [hit(9), guard(9, 'Toll'), buff(2, 'Frenzy')]),
       F('lantern-moth', 'Lantern Moth', '🦋', 26, 55, [hit(5, 2, 'Wing Dust ×2'), hex(0, 1, 'Dim the Light'), hit(9, 1, 'Singe')]),
+      F('drowned-chorister', 'Drowned Chorister', '🎶', 36, 318, [hit(6, 2, 'Verse ×2'), hex(1, 1, 'Off-Key'), hit(11, 1, 'Crescendo')]),
     ],
     elites: [
       F('stair-warden', 'Stair Warden', '♜', 82, 35, [hit(12), guard(12, 'Bar the Way'), hit(7, 2, 'Sweep ×2'), buff(2)], 'elite'),
       F('flood-mother', 'Flood Mother', '🐙', 74, 175, [hit(6, 3, 'Tentacles ×3'), hex(0, 2, 'Undertow Hex'), hit(15, 1, 'Crush')], 'elite'),
+      F('sunken-cantor', 'The Sunken Cantor', '🎤', 88, 300, [curse('doubt', 'Sow Doubt'), hit(8, 2, 'Requiem ×2'), buff(2, 'Swell'), hit(16, 1, 'Final Note')], 'elite'),
     ],
     boss: F('keeper', 'Keeper of the Ninth Bell', '🛎', 150, 40,
       [hit(13), hit(6, 3, 'Tolling ×3'), guard(16, 'Bronze Skin'), buff(3, 'Resonance'), hit(19, 1, 'Final Toll')], 'boss'),
@@ -36,10 +38,12 @@ export const ACTS = [
       F('spore-priest', 'Spore Priest', '🍄', 44, 280, [curse('spore-rot', 'Sow Rot'), hit(9), hex(0, 1, 'Mildew')]),
       F('glass-fox', 'Glass Fox', '🦊', 36, 20, [hit(5, 3, 'Shards ×3'), hit(12, 1, 'Pounce')]),
       F('hedge-witch', 'Hedge Witch', '🧙', 46, 140, [hex(1, 1, 'Bramble Hex'), hit(8, 2, 'Thorn Bolts ×2'), curse('doubt', 'Sow Doubt')]),
+      F('bramble-hound', 'Bramble Hound', '🐕', 48, 110, [hit(7, 2, 'Maul ×2'), guard(8, 'Thorn Hide'), hit(14, 1, 'Lunge')]),
     ],
     elites: [
       F('briar-knight', 'Briar Knight', '🌹', 108, 330, [hit(14), hit(8, 2, 'Thorn Lance ×2'), guard(14), buff(2)], 'elite'),
       F('moth-sovereign', 'Moth Sovereign', '🦋', 96, 265, [hex(2, 0, 'Dust Blind'), hit(7, 3, 'Wingbeat ×3'), curse('doubt', 'Sow Doubt'), hit(17)], 'elite'),
+      F('gallery-saint', 'Gallery Saint', '🗿', 115, 60, [guard(16, 'Stone Veil'), hex(1, 1, 'Judgement'), hit(10, 2, 'Censer ×2'), hit(19, 1, 'Smite')], 'elite'),
     ],
     boss: F('thorn-queen', 'The Thorn Queen', '👸', 205, 320,
       [hit(16), curse('spore-rot', 'Rot Bloom'), hit(8, 3, 'Rose Storm ×3'), guard(18, 'Petal Aegis'), buff(3, 'Verdant Fury'), hit(24, 1, 'Execution Vine')], 'boss'),
@@ -52,15 +56,26 @@ export const ACTS = [
       F('gloam-bat', 'Gloam Bat', '🦇', 40, 290, [hit(6, 3, 'Flurry ×3'), hit(13, 1, 'Dive')]),
       F('mirror-saint', 'Mirror Saint', '🪞', 60, 200, [buff(3, 'Reflect'), hit(14), guard(12), hex(1, 1, 'Inversion')]),
       F('choir-of-teeth', 'Choir of Teeth', '🦷', 56, 355, [hit(7, 3, 'Harmony ×3'), hex(0, 2, 'Discord'), hit(16, 1, 'Crescendo Bite')]),
+      F('eclipse-herald', 'Eclipse Herald', '🌒', 58, 275, [hex(0, 2, 'Umbra'), hit(9, 2, 'Corona ×2'), buff(2, 'Darkening')]),
     ],
     elites: [
       F('spire-dragon', 'Spire Dragon', '🐉', 140, 0, [hit(18), hit(9, 3, 'Ember Breath ×3'), guard(16), buff(3)], 'elite'),
       F('twin-heralds', 'Twin Heralds', '👥', 125, 245, [hit(10, 2, 'Duet ×2'), hex(2, 1, 'Discord'), hit(21, 1, 'Crescendo')], 'elite'),
+      F('crown-chorister', 'Crown Chorister', '👑', 132, 318, [hit(11, 2, 'Anthem ×2'), curse('lead-weight', 'Crushing Verse'), guard(18, 'Halo Guard'), hit(24, 1, 'Last Refrain')], 'elite'),
     ],
     boss: F('gloam-heart', 'Heart of the Gloamspire', '🫀', 280, 345,
       [hit(19), hit(9, 3, 'Pulse ×3'), curse('lead-weight', 'Crushing Dark'), guard(22, 'Obsidian Shell'), buff(4, 'Awakening'), hit(30, 1, 'Extinction')], 'boss'),
   },
 ];
+
+// Familiars: one companion per class, acting every turn and levelling
+// after elite and boss victories (max level 5).
+export const FAMILIARS = {
+  knight: { name: 'Ember Pup', glyph: '🐶', kind: 'bite', text: 'Bites the weakest foe each turn.' },
+  alchemist: { name: 'Thorn Sprite', glyph: '🧚', kind: 'venom', text: 'Poisons ALL foes each turn.' },
+  oracle: { name: 'Tide Eel', glyph: '🐍', kind: 'tide', text: 'Grants Block each turn; draws every 3rd turn.' },
+  cantor: { name: 'Bell Bat', glyph: '🦇', kind: 'chime', text: 'Gains 1 Resonance and nips a foe each turn.' },
+};
 
 export const RELICS = [
   { id: 'lantern', name: 'Everlit Lantern', glyph: '🏮', text: 'Start each combat with 6 Block.' },
@@ -81,6 +96,12 @@ export const RELICS = [
   { id: 'metronome', name: 'Brass Metronome', glyph: '🎼', text: 'Reaching Chain ×3 also grants 1 Energy.' },
   { id: 'encore-bell', name: 'Encore Bell', glyph: '🎭', text: 'Reaching Chain ×5 heals 3 HP.' },
   { id: 'gilded-bell', name: 'Gilded Bell', glyph: '🔔', text: 'Elites and bosses drop 30 extra gold.' },
+  { id: 'cantor-bell', name: "Cantor's Bell", glyph: '🎶', text: 'Start each combat with 2 Resonance.' },
+  { id: 'familiar-collar', name: 'Familiar Collar', glyph: '🐾', text: 'Your familiar acts 2 stronger.' },
+  { id: 'choir-robe', name: 'Choir Robe', glyph: '🧥', text: 'Resonance chimes also heal 3 HP.' },
+  { id: 'dawn-medal', name: 'Dawn Medal', glyph: '🏅', text: 'Heal 8 HP after elite and boss victories.' },
+  { id: 'gamblers-die', name: "Gambler's Die", glyph: '🎲', text: 'Elites and bosses drop 15 extra gold.' },
+  { id: 'paper-crane', name: 'Paper Crane', glyph: '🕊', text: 'The first card you play each combat costs 0.' },
 ];
 
 // Elite modifiers: one is rolled onto every elite, shown in its name
@@ -91,6 +112,9 @@ export const ELITE_MODS = [
   { id: 'regenerating', name: 'Regenerating', glyph: '🌿', text: 'Heals 6 HP every turn.' },
   { id: 'gilded', name: 'Gilded', glyph: '🪙', text: 'Drops 60 extra gold.' },
   { id: 'hexbound', name: 'Hexbound', glyph: '🌀', text: 'Shuffles a Doubt into your discard at fight start.' },
+  { id: 'thorned', name: 'Thorned', glyph: '🌵', text: 'Reflects 3 damage when struck.' },
+  { id: 'vampiric', name: 'Vampiric', glyph: '🧛', text: 'Heals for half the damage it deals.' },
+  { id: 'greedy', name: 'Greedy', glyph: '💰', text: 'Steals 5 gold each time it hits you.' },
 ];
 export const RELIC_BY_ID = Object.fromEntries(RELICS.map((r) => [r.id, r]));
 
@@ -102,6 +126,9 @@ export const POTIONS = [
   { id: 'draw', name: 'Clarity Phial', glyph: '💎', text: 'Draw 3 cards.' },
   { id: 'strength', name: 'Giant\'s Sip', glyph: '💪', text: 'Gain 2 Strength.' },
   { id: 'tempo', name: 'Tempo Tonic', glyph: '🎵', text: 'Gain 1 Energy. Draw 2 cards.' },
+  { id: 'resonance', name: 'Chime Draught', glyph: '🔔', text: 'Gain 3 Resonance.' },
+  { id: 'familiar', name: 'Familiar Feast', glyph: '🍖', text: 'Your familiar strikes ALL foes for 8.' },
+  { id: 'ward', name: 'Wardwine', glyph: '🍷', text: 'Gain 10 Block and 2 Ward.' },
 ];
 export const POTION_BY_ID = Object.fromEntries(POTIONS.map((p) => [p.id, p]));
 
@@ -176,6 +203,42 @@ export const EVENTS = [
       { label: 'Reach in twice — gain 2 potions', fx: { potion: 1 } },
       { label: 'Drink yesterday — upgrade a random card', fx: { upgradeRandom: 1 } },
       { label: 'Let the tide keep it', fx: {} },
+    ],
+  },
+  {
+    id: 'bell-tower', title: 'The Ninth Bell Tower', glyph: '🛎',
+    body: 'Eight bells hang silent. The ninth is warm, and humming a note only your deck can hear.',
+    choices: [
+      { label: 'Ring it — gain a random relic, lose 6 HP', fx: { relic: 1, self: 6 } },
+      { label: 'Melt a clapper — gain 80 gold', fx: { gold: 80 } },
+      { label: 'Leave the silence alone', fx: {} },
+    ],
+  },
+  {
+    id: 'familiar-shrine', title: 'Shrine of Small Companions', glyph: '🐾',
+    body: 'Tiny pawprints circle a bowl of milk that never sours. Your familiar looks at you, hopeful.',
+    choices: [
+      { label: 'Feed your familiar — it levels up', fx: { familiarLevel: 1 } },
+      { label: 'Drink the milk — heal 15 HP', fx: { heal: 15 } },
+      { label: 'Bow and move on', fx: {} },
+    ],
+  },
+  {
+    id: 'observatory', title: 'Flooded Observatory', glyph: '🔭',
+    body: 'A brass telescope points down into black water, where the stars are drowning slowly.',
+    choices: [
+      { label: 'Chart the drowned stars — add a rare card', fx: { rareCard: 1 } },
+      { label: 'Salvage the lenses — gain 65 gold, take a Doubt', fx: { gold: 65, curse: 'doubt' } },
+      { label: 'Close the dome', fx: {} },
+    ],
+  },
+  {
+    id: 'thorn-market', title: 'The Thorn Market', glyph: '🌹',
+    body: 'Stalls grown from living briar. Everything is priced in memories, but gold works too.',
+    choices: [
+      { label: 'Sell a memory — remove a card, gain 40 gold', fx: { removeRandom: 1, gold: 40 } },
+      { label: 'Buy thorn tea — heal 20 HP for 30 gold', fx: { gold: -30, heal: 20 } },
+      { label: 'Keep your memories', fx: {} },
     ],
   },
 ];

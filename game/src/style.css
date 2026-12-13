@@ -260,3 +260,69 @@ h1.title {
 .mapwrap { height: 448px; max-width: 960px; }
 .panel { margin-top: 14px; padding: 18px 28px; }
 .floater { animation-duration: 1.7s; }
+
+/* ---- v3: fourth class, familiars, resonance, achievements ---- */
+.classes { grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.classcard { padding: 16px 14px; }
+.classcard .glyph { font-size: 58px; }
+.classcard h2 { font-size: 23px; }
+.classcard p { font-size: 14.5px; min-height: 88px; }
+.familiar-meta { color: var(--teal); font-size: 14.5px; }
+.familiar {
+  margin-top: 6px; background: rgba(10,9,22,.82); border: 1.5px solid var(--teal);
+  border-radius: 11px; padding: 4px 9px; font-size: 15px; color: #d8fff8;
+  box-shadow: 0 0 14px rgba(79,209,197,.35);
+}
+.familiar b { color: var(--gold); }
+.familiar small { display: block; color: var(--dim); font-size: 11.5px; line-height: 1.25; }
+.combo.resonance { border-color: #7a4a8a; }
+.combo.resonance.hot { border-color: #e88ad4; color: #ffd8f4; box-shadow: 0 0 18px rgba(232,138,212,.5); }
+.achievements { line-height: 2; }
+.ach {
+  display: inline-block; border: 1px solid var(--edge); border-radius: 999px;
+  padding: 0 10px; margin: 2px 1px; font-size: 13.5px; opacity: .45;
+}
+.ach.got { opacity: 1; color: #ffe9b0; border-color: var(--gold); background: #33270f; }
+@media (max-width: 1100px) { .classes { grid-template-columns: repeat(2, 1fr); } }
+/* keep the whole combat screen inside a 720p frame with the new meters */
+.arena-row { min-height: 258px; }
+.foe .portrait, .hero .portrait { height: 132px; }
+.portrait-svg { height: 128px; }
+.foe.bossfoe .portrait { height: 172px; }
+.foe.bossfoe .portrait-svg { height: 168px; }
+.playerline { gap: 10px; font-size: 16px; }
+.combo { padding: 6px 11px; font-size: 15px; }
+.energy { width: 58px; height: 58px; font-size: 23px; }
+#endturn { padding: 10px 22px; font-size: 18px; }
+.hand .card, .shopgrid .card { min-height: 188px; }
+.card .cart { height: 50px; }
+.card .cglyph { line-height: 50px; font-size: 38px; }
+.card .ctext { font-size: 13.5px; }
+
+/* ---- v3.1 fit pass: full hand + both meters inside 720p ---- */
+.topbar { padding: 5px 10px; font-size: 14.5px; }
+.relicrow .relic, .potionrow button { font-size: 18px; padding: 1px 5px; }
+.arena-row { min-height: 216px; padding: 10px 16px 8px; }
+.foe .portrait, .hero .portrait { height: 108px; }
+.portrait-svg { height: 104px; }
+.foe.bossfoe .portrait { height: 140px; }
+.foe.bossfoe .portrait-svg { height: 136px; }
+.familiar { padding: 3px 8px; font-size: 14px; }
+.familiar small { display: none; }
+.playerline { margin-top: 6px; flex-wrap: nowrap; }
+.combo small { font-size: 12px; }
+.piles { gap: 6px; }
+.piles .pile { padding: 5px 9px; font-size: 13px; }
+.piles .pile b { display: inline; font-size: 17px; margin-right: 4px; }
+.hand { padding-top: 10px; }
+.hand .card, .shopgrid .card { min-height: 172px; width: 166px; }
+.card .cart { height: 44px; }
+.card .cglyph { line-height: 44px; font-size: 34px; }
+.card .cname { min-height: 30px; font-size: 16px; }
+.log { margin-top: 6px; padding: 6px 14px; }
+.topbar { gap: 6px; flex-wrap: nowrap; overflow: hidden; }
+.topbar .hpbar { width: 128px; flex: none; }
+.topbar .who { font-size: 18px; white-space: nowrap; }
+.mapwrap { height: 402px; }
+.maphead { margin-top: 8px; font-size: 24px; }
+.maplegend { margin-top: 18px; }

@@ -4,8 +4,8 @@
 // mid-run states through the same engine the player uses.
 
 import {
-  applyEvent, buyShopCard, buyShopPotion, buyShopRelic, endTurn, enterNode, genMap,
-  leaveToMap, livingEnemies, newRun, playCard, reachable, restHeal,
+  applyEvent, buyShopCard, buyShopPotion, buyShopRelic, earnedAchievements, endTurn,
+  enterNode, genMap, leaveToMap, livingEnemies, newRun, playCard, reachable, restHeal,
   restUpgrade, shopRemove, startCombat, takeRewardCard, usePotion,
 } from './engine.js';
 import {
@@ -21,7 +21,14 @@ function loadHistory() {
   try { return JSON.parse(localStorage.getItem('gloamspire-history') ?? '[]'); }
   catch { return []; }
 }
+function loadAchievements() {
+  try { return JSON.parse(localStorage.getItem('gloamspire-achievements') ?? '[]'); }
+  catch { return []; }
+}
 function recordHistory(run, won) {
+  const earned = earnedAchievements(run, won).map((a) => a.id);
+  app.achievements = [...new Set([...(app.achievements ?? []), ...earned])];
+  try { localStorage.setItem('gloamspire-achievements', JSON.stringify(app.achievements)); } catch { /* play on */ }
   const s = run.stats;
   const score = run.floor * 100 + s.kills * 25 + s.damage + (won ? 2000 : 0) + run.hp * 5;
   app.history.unshift({
@@ -39,6 +46,7 @@ const app = {
   run: null, target: 0, ascension: 0, daily: false, recorded: false,
   seed: String(Math.floor(Math.random() * 900000) + 100000),
   deckMode: null, deckReturn: null, history: loadHistory(),
+  achievements: loadAchievements(),
 };
 const root = document.getElementById('app');
 const fxLayer = document.getElementById('fx');
@@ -176,6 +184,7 @@ window.addEventListener('keydown', (event) => {
     if (key === '1') startRun('knight');
     if (key === '2') startRun('alchemist');
     if (key === '3') startRun('oracle');
+    if (key === '4') startRun('cantor');
     return;
   }
   if (app.deckMode) { if (key === 'escape' || key === 'd') { app.deckMode = null; render(); } return; }
@@ -222,9 +231,10 @@ function shotState(kind, seed) {
   if (kind === 'map') {
     app.run = newRun('alchemist', seed, 1);
     app.run.act = 1; app.run.floor = 8; app.run.hp = 51; app.run.gold = 214;
-    app.run.relics.push('brass-key', 'ember-flask', 'metronome');
-    app.run.potions.push('heal', 'fire', 'tempo');
-    for (const id of ['acid-rain', 'venom-crescendo', 'thorn-metronome', 'encore', 'duet-of-bells']) {
+    app.run.familiar.level = 3;
+    app.run.relics.push('brass-key', 'ember-flask', 'metronome', 'familiar-collar', 'paper-crane');
+    app.run.potions.push('heal', 'familiar', 'resonance');
+    for (const id of ['acid-rain', 'venom-crescendo', 'thorn-lullaby', 'encore', 'patient-blade', 'first-light']) {
       app.run.deck.push({ uid: 8100 + app.run.deck.length, id, up: id === 'acid-rain' });
     }
     app.run.map = genMap(app.run, 1);
@@ -235,73 +245,76 @@ function shotState(kind, seed) {
     node = reachable(app.run)[0];
     if (node) { app.run.at = node.id; node.done = true; }
     app.run.screen = 'map';
-    app.run.log.push('Act II — The Thorn Galleries. The hedges whisper in threes.');
-    app.run.log.push('Elite ahead: modifiers roll fresh every descent.');
+    app.run.log.push('Act II — The Thorn Galleries. Thorn Sprite Lv3 dusts every foe with venom.');
+    app.run.log.push('Elite ahead: 8 modifiers roll fresh — Thorned, Vampiric, Greedy…');
   } else if (kind === 'boss') {
-    app.run = newRun('oracle', seed, 0);
-    app.run.act = 2; app.run.floor = 19; app.run.hp = 44; app.run.maxHp = 76; app.run.gold = 168;
-    app.run.relics.push('hourglass', 'blood-ruby', 'silk-cloak', 'phoenix-ash', 'encore-bell');
-    app.run.potions.push('energy', 'tempo');
-    for (const id of ['glass-wave', 'moon-tide', 'foresight', 'echo-strike', 'ninth-wave', 'encore']) {
+    app.run = newRun('cantor', seed, 0);
+    app.run.act = 2; app.run.floor = 19; app.run.hp = 38; app.run.maxHp = 80; app.run.gold = 168;
+    app.run.familiar.level = 5;
+    app.run.relics.push('hourglass', 'blood-ruby', 'choir-robe', 'phoenix-ash', 'familiar-collar', 'dawn-medal');
+    app.run.potions.push('resonance', 'familiar', 'ward');
+    for (const id of ['grand-finale', 'crescendo-choir', 'silence', 'patient-blade', 'dawn-banner', 'encore']) {
       app.run.deck.push({ uid: 9000 + app.run.deck.length, id, up: true });
     }
     startCombat(app.run, 'boss');
     const boss = app.run.combat.enemies[0];
-    boss.hp = Math.round(boss.maxHp * 0.38);
-    boss.vuln = 3; boss.phase2 = true; boss.str = 4;
+    boss.hp = Math.round(boss.maxHp * 0.22);
+    boss.vuln = 3; boss.phase2 = true; boss.phase3 = true; boss.str = 6; boss.block = 18;
     boss.intent = boss.def.moves[5];
     const c = app.run.combat;
-    c.turn = 6; c.chain = 3; c.energy = 2; c.block = 14; c.str = 2; c.insight = 1;
-    shotHand(app.run, [['ninth-wave', 1], ['glass-wave', 1], ['moon-tide', 0], ['encore', 0], ['still-pool', 1], ['duet-of-bells', 0]]);
+    c.turn = 7; c.chain = 3; c.resonance = 3; c.energy = 3; c.block = 14; c.str = 2;
+    shotHand(app.run, [['grand-finale', 1], ['crescendo-choir', 1], ['silence', 0], ['patient-blade', 0], ['call-and-response', 0], ['encore', 0]]);
     app.run.floaters.push(
-      { who: boss.key, text: '-27', kind: 'dmg' },
-      { who: boss.key, text: 'PHASE II!', kind: 'hurt' },
-      { who: 'player', text: 'CHAIN ×3 DRAW', kind: 'chain' });
-    app.run.log.push('Heart of the Gloamspire enters PHASE II (+2 Strength)!');
-    app.run.log.push('Played Glass Wave+ (Chain ×3). Chain ×3 — draw 1.');
+      { who: boss.key, text: '-31', kind: 'dmg' },
+      { who: boss.key, text: 'PHASE III!', kind: 'hurt' },
+      { who: 'player', text: '🔔 CHIME!', kind: 'chain' });
+    app.run.log.push('Heart of the Gloamspire enters PHASE III (+2 Strength, +18 Block)!');
+    app.run.log.push('🦇 Bell Bat Lv5 tolls softly (+1 Resonance). One more verse chimes.');
   } else if (kind === 'shop') {
     app.run = newRun('knight', seed, 0);
     app.run.floor = 5; app.run.hp = 58; app.run.gold = 263;
-    app.run.relics.push('war-drum', 'brass-key');
-    app.run.potions.push('heal');
+    app.run.familiar.level = 2;
+    app.run.relics.push('war-drum', 'brass-key', 'gamblers-die');
+    app.run.potions.push('heal', 'ward');
     app.run.shop = {
       cards: [
         { id: 'sunfall', price: 165, sold: false },
-        { id: 'duet-of-bells', price: 95, sold: false },
-        { id: 'aegis-rite', price: 165, sold: false },
-        { id: 'encore', price: 150, sold: false },
+        { id: 'patient-blade', price: 95, sold: false },
+        { id: 'dawn-banner', price: 165, sold: false },
+        { id: 'first-light', price: 95, sold: false },
       ],
-      relic: { id: 'metronome', price: 128, sold: false },
-      potion: { id: 'tempo', price: 40, sold: false },
+      relic: { id: 'familiar-collar', price: 128, sold: false },
+      potion: { id: 'resonance', price: 40, sold: false },
       removePrice: 75, removed: false,
     };
     app.run.screen = 'shop';
-    app.run.log.push('The Sunken Stall surfaces, dripping. 263 gold to spend.');
-  } else { // cover: three foes, chain hot, statuses and intents everywhere
-    app.run = newRun('knight', seed, 0);
-    app.run.floor = 4; app.run.hp = 63; app.run.gold = 142;
-    app.run.relics.push('war-drum', 'ember-flask', 'brass-key', 'metronome');
-    app.run.potions.push('heal', 'fire', 'tempo');
-    for (const id of ['ember-arc', 'kindled-rage', 'reckoning', 'lantern-waltz', 'duet-of-bells', 'encore']) {
-      app.run.deck.push({ uid: 8000 + app.run.deck.length, id, up: id === 'ember-arc' });
+    app.run.log.push('The Sunken Stall surfaces: Retain and Innate cards, a collar for Ember Pup. 263 gold.');
+  } else { // cover: Cantor, familiar, chain + resonance hot, three foes
+    app.run = newRun('cantor', seed, 0);
+    app.run.floor = 4; app.run.hp = 59; app.run.gold = 142;
+    app.run.familiar.level = 3;
+    app.run.relics.push('choir-robe', 'ember-flask', 'brass-key', 'metronome', 'paper-crane');
+    app.run.potions.push('heal', 'resonance', 'familiar');
+    for (const id of ['crescendo-choir', 'grand-finale', 'opening-verse', 'patient-blade', 'duet-of-bells', 'encore']) {
+      app.run.deck.push({ uid: 8000 + app.run.deck.length, id, up: id === 'crescendo-choir' });
     }
     startCombat(app.run, 'combat');
     const normals = ACTS[0].normals;
     app.run.combat.enemies = [
-      shotFoe(app.run, normals[0], 0.58, { vuln: 2, intent: normals[0].moves[1] }),
+      shotFoe(app.run, normals[5], 0.58, { vuln: 2, intent: normals[5].moves[0] }),
       shotFoe(app.run, normals[3], 0.81, { block: 9, str: 2, intent: normals[3].moves[0] }),
       shotFoe(app.run, normals[4], 0.72, { poison: 5, weak: 1, intent: normals[4].moves[2] }),
     ];
     const c = app.run.combat;
-    c.turn = 3; c.chain = 4; c.energy = 2; c.block = 9; c.str = 2;
-    c.discard = c.discard.concat([{ uid: 1, id: 'cleave-strike', up: false }, { uid: 2, id: 'bulwark', up: false }, { uid: 3, id: 'oathbound', up: false }, { uid: 4, id: 'lantern-swing', up: false }]);
-    shotHand(app.run, [['ember-arc', 1], ['lantern-waltz', 0], ['kindled-rage', 0], ['duet-of-bells', 0], ['bulwark', 0], ['encore', 0]]);
+    c.turn = 3; c.chain = 4; c.resonance = 3; c.energy = 2; c.block = 9; c.str = 1;
+    c.discard = c.discard.concat([{ uid: 1, id: 'hymn-note', up: false }, { uid: 2, id: 'veil-psalm', up: false }, { uid: 3, id: 'choir-ward', up: false }, { uid: 4, id: 'tolling-word', up: false }]);
+    shotHand(app.run, [['crescendo-choir', 1], ['opening-verse', 0], ['patient-blade', 0], ['duet-of-bells', 0], ['veil-psalm', 0], ['encore', 0]]);
     app.run.floaters.push(
       { who: app.run.combat.enemies[0].key, text: '-18', kind: 'dmg' },
       { who: app.run.combat.enemies[2].key, text: '☠-5', kind: 'poison' },
-      { who: 'player', text: 'CHAIN ×4', kind: 'chain' });
-    app.run.log.push('Mire Hound, Drowned Bell-Ringer and Lantern Moth block the stair.');
-    app.run.log.push('Played Duet of Bells (Chain ×4) — chain damage rising. ×5 grants Energy!');
+      { who: 'player', text: 'CHAIN ×4 · 🔔 3/4', kind: 'chain' });
+    app.run.log.push('Drowned Chorister, Bell-Ringer and Lantern Moth block the stair.');
+    app.run.log.push('🦇 Bell Bat Lv3 tolls (+1 Resonance). Chain ×5 grants Energy; one verse chimes!');
   }
   firstLivingTarget();
   render();

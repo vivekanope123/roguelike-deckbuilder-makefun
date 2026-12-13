@@ -4,7 +4,27 @@
 
 import { Rng } from './rng.js';
 import { CARD_BY_ID, CLASSES, cardCost, rewardPool, upgradedFx } from './cards.js';
-import { ACTS, ELITE_MODS, EVENTS, POTIONS, RELICS } from './foes.js';
+import { ACTS, ELITE_MODS, EVENTS, FAMILIARS, POTIONS, RELICS } from './foes.js';
+
+// Meta-progression: 12 achievements checked against run stats at the
+// end of a descent and kept between visits by the UI layer.
+export const ACHIEVEMENTS = [
+  { id: 'first-blood', name: 'First Blood', glyph: '🗡', text: 'Win a combat', test: (r) => r.stats.kills >= 1 },
+  { id: 'elite-slayer', name: 'Elite Slayer', glyph: '💀', text: 'Fell 3 elites in one run', test: (r) => r.stats.elites >= 3 },
+  { id: 'chain-5', name: 'Chain Reaction', glyph: '⛓', text: 'Reach Chain ×5', test: (r) => r.stats.bestChain >= 5 },
+  { id: 'chain-8', name: 'Unbroken Chain', glyph: '🔗', text: 'Reach Chain ×8', test: (r) => r.stats.bestChain >= 8 },
+  { id: 'chime', name: 'Perfect Chime', glyph: '🔔', text: 'Trigger 3 Resonance chimes', test: (r) => (r.stats.chimes ?? 0) >= 3 },
+  { id: 'familiar-bond', name: 'Best Friends', glyph: '🐾', text: 'Raise your familiar to level 4', test: (r) => (r.familiar?.level ?? 1) >= 4 },
+  { id: 'rich', name: 'Gilded', glyph: '🪙', text: 'Earn 500 gold in one run', test: (r) => r.stats.goldEarned >= 500 },
+  { id: 'collector', name: 'Relic Hunter', glyph: '🏺', text: 'Hold 6 relics', test: (r) => r.relics.length >= 6 },
+  { id: 'lean', name: 'Lean Deck', glyph: '🂠', text: 'Reach Act III with 14 cards or fewer', test: (r) => r.act >= 2 && r.deck.length <= 14 },
+  { id: 'phase3', name: 'Phase Breaker', glyph: '🔥', text: 'Push a boss into Phase III', test: (r) => (r.stats.phase3 ?? 0) >= 1 },
+  { id: 'dawn', name: 'Dawn Breaks', glyph: '🌅', text: 'Still the Heart of the Gloamspire', test: (r, won) => !!won },
+  { id: 'ascendant', name: 'Ascendant', glyph: '👑', text: 'Win on Ascension 2+', test: (r, won) => !!won && r.ascension >= 2 },
+];
+export function earnedAchievements(run, won = false) {
+  return ACHIEVEMENTS.filter((a) => a.test(run, won));
+}
 
 export const ASCENSIONS = [
   { level: 0, name: 'Standard', text: 'The spire as it was meant to be climbed.' },
@@ -24,10 +44,11 @@ export function newRun(clsId, seed, ascension = 0) {
     hp: cls.hp, maxHp: cls.hp, gold: cls.gold,
     deck: cls.deck.map((id) => inst(id)),
     relics: [cls.relic], potions: [],
+    familiar: { ...FAMILIARS[cls.id], level: 1 },
     act: 0, floor: 0, screen: 'map',
     map: null, at: null, combat: null, reward: null, shop: null, event: null,
     log: [], floaters: [], phoenixUsed: false,
-    stats: { turns: 0, cards: 0, damage: 0, kills: 0, goldEarned: 0, combats: 0, elites: 0, bestChain: 0, startedAt: Date.now() },
+    stats: { turns: 0, cards: 0, damage: 0, kills: 0, goldEarned: 0, combats: 0, elites: 0, bestChain: 0, chimes: 0, phase3: 0, familiarActs: 0, startedAt: Date.now() },
   };
   run.map = genMap(run, 0);
   say(run, `${cls.name} enters ${ACTS[0].name}. Seed ${run.seed}.`);
@@ -185,11 +206,17 @@ export function startCombat(run, kind) {
     if (mod.id === 'armored') e.block = 6;
     say(run, `Modifier: ${mod.glyph} ${mod.name} — ${mod.text}`);
   }
+  const shuffled = run.rng.shuffle(run.deck.map((c) => ({ ...c })));
+  // Innate cards are guaranteed in the opening hand.
+  const innate = shuffled.filter((c) => CARD_BY_ID[c.id].innate);
   run.combat = {
     kind, enemies, turn: 0, energy: 0, maxEnergy: 3,
     chain: 0, chainDrawn: false, chainEnergized: false,
-    drawPile: run.rng.shuffle(run.deck.map((c) => ({ ...c }))),
-    hand: [], discard: [], exhaust: [],
+    resonance: hasRelic(run, 'cantor-bell') ? 2 : 0,
+    freeFirst: hasRelic(run, 'paper-crane'),
+    innateCount: innate.length,
+    drawPile: shuffled.filter((c) => !CARD_BY_ID[c.id].innate),
+    hand: [...innate], discard: [], exhaust: [],
     block: hasRelic(run, 'lantern') ? 6 : 0,
     str: hasRelic(run, 'war-drum') ? 1 : 0,
     dex: hasRelic(run, 'silk-cloak') ? 1 : 0,
@@ -250,7 +277,57 @@ function beginPlayerTurn(run) {
     + (c.turn === 1 && hasRelic(run, 'hourglass') ? 1 : 0)
     + (c.turn % 3 === 0 && hasRelic(run, 'spare-battery') ? 1 : 0);
   if (c.regen) { heal(run, c.regen); float(run, 'player', `+${c.regen}`, 'heal'); }
-  drawCards(run, 5 + c.insight + (c.turn === 1 && hasRelic(run, 'tideglass') ? 1 : 0));
+  const opening = c.turn === 1 ? Math.max(0, 5 - (c.innateCount ?? 0)) : 5;
+  drawCards(run, opening + c.insight + (c.turn === 1 && hasRelic(run, 'tideglass') ? 1 : 0));
+  familiarAct(run);
+}
+
+// The familiar acts once per turn, before you play: small, reliable,
+// and stronger as it levels after elite and boss victories.
+export function familiarPower(run) {
+  return 2 + (run.familiar?.level ?? 1) + (hasRelic(run, 'familiar-collar') ? 2 : 0);
+}
+function familiarAct(run) {
+  const c = run.combat;
+  const fam = run.familiar;
+  if (!c || c.over || !fam || !livingEnemies(run).length) return;
+  const power = familiarPower(run);
+  run.stats.familiarActs += 1;
+  if (fam.kind === 'bite') {
+    const target = livingEnemies(run).reduce((a, b) => (b.hp < a.hp ? b : a));
+    hurtEnemy(run, target, power);
+    say(run, `${fam.glyph} ${fam.name} bites ${target.name} for ${power}.`);
+  } else if (fam.kind === 'venom') {
+    for (const e of livingEnemies(run)) { e.poison += 1; float(run, e.key, '☠+1', 'poison'); }
+    say(run, `${fam.glyph} ${fam.name} dusts every foe with venom (+1 Poison).`);
+  } else if (fam.kind === 'tide') {
+    c.block += power;
+    float(run, 'player', `🛡+${power}`, 'block');
+    if (c.turn % 3 === 0) { drawCards(run, 1); say(run, `${fam.glyph} ${fam.name} coils a tide around you (+${power} Block, draw 1).`); }
+    else say(run, `${fam.glyph} ${fam.name} coils a tide around you (+${power} Block).`);
+  } else if (fam.kind === 'chime') {
+    gainResonance(run, 1);
+    const target = livingEnemies(run)[0];
+    if (target) hurtEnemy(run, target, Math.max(1, power - 2));
+    say(run, `${fam.glyph} ${fam.name} tolls softly (+1 Resonance).`);
+  }
+  checkCombatEnd(run);
+}
+
+// Resonance: every 4 stacks chime — 7 damage to ALL foes and draw 1.
+export function gainResonance(run, amount) {
+  const c = run.combat;
+  if (!c) return;
+  c.resonance = (c.resonance ?? 0) + amount;
+  while (c.resonance >= 4 && livingEnemies(run).length) {
+    c.resonance -= 4;
+    run.stats.chimes += 1;
+    for (const e of livingEnemies(run)) hurtEnemy(run, e, 7);
+    drawCards(run, 1);
+    if (hasRelic(run, 'choir-robe')) heal(run, 3);
+    say(run, '🔔 Resonance chime! 7 damage to ALL foes, draw 1.');
+    float(run, 'player', '🔔 CHIME!', 'chain');
+  }
 }
 
 function hurtEnemy(run, enemy, raw) {
@@ -266,13 +343,30 @@ function hurtEnemy(run, enemy, raw) {
     enemy.dead = true;
     run.stats.kills += 1;
     say(run, `${enemy.name} falls.`);
-  } else if (!enemy.dead && enemy.def.kind === 'boss' && !enemy.phase2
+  }
+  if (!enemy.dead && enemy.def.kind === 'boss' && !enemy.phase2
       && enemy.hp <= enemy.maxHp / 2) {
     // Boss phase II: wounded bosses hit harder — burst or be buried.
     enemy.phase2 = true;
     enemy.str += 2;
     say(run, `${enemy.name} enters PHASE II (+2 Strength)!`);
     float(run, enemy.key, 'PHASE II!', 'hurt');
+  }
+  if (!enemy.dead && enemy.def.kind === 'boss' && enemy.phase2 && !enemy.phase3
+      && enemy.hp <= enemy.maxHp / 4) {
+    // Phase III at quarter HP: a last, desperate shell and fury.
+    enemy.phase3 = true;
+    enemy.str += 2;
+    enemy.block += 18;
+    run.stats.phase3 += 1;
+    say(run, `${enemy.name} enters PHASE III (+2 Strength, +18 Block)!`);
+    float(run, enemy.key, 'PHASE III!', 'hurt');
+  }
+  // Thorned elites reflect — guarded so thorns cannot ping-pong forever.
+  if (dmg > 0 && !enemy.dead && enemy.mod?.id === 'thorned' && !c.reflecting) {
+    c.reflecting = true;
+    hurtPlayer(run, 3, null);
+    c.reflecting = false;
   }
   return dmg;
 }
@@ -314,7 +408,8 @@ export function playCard(run, handIdx, targetIdx = 0) {
   const card = CARD_BY_ID[cardInst.id];
   const fx = upgradedFx(card, cardInst.up);
   if (fx.unplayable) { say(run, `${card.n} cannot be played.`); return false; }
-  const cost = cardCost(card, cardInst.up);
+  let cost = cardCost(card, cardInst.up);
+  if (c.freeFirst) { cost = 0; c.freeFirst = false; say(run, '🕊 Paper Crane — first card is free.'); }
   if (cost > c.energy) { say(run, 'Not enough Energy.'); return false; }
   c.energy -= cost;
   c.hand.splice(handIdx, 1);
@@ -353,6 +448,7 @@ export function playCard(run, handIdx, targetIdx = 0) {
   if (fx.gold) gainGold(run, fx.gold);
   if (fx.self) hurtPlayer(run, fx.self, null);
   if (fx.draw) drawCards(run, fx.draw);
+  if (fx.resonate) gainResonance(run, fx.resonate);
 
   // Chain milestones: ×3 draws (Metronome adds Energy), ×5 energizes.
   if (c.chain >= 3 && !c.chainDrawn) {
@@ -388,6 +484,9 @@ export function usePotion(run, idx, targetIdx = 0) {
   else if (id === 'strength') c.str += 2;
   else if (id === 'fire') for (const e of livingEnemies(run)) hurtEnemy(run, e, 16);
   else if (id === 'tempo') { c.energy += 1; drawCards(run, 2); }
+  else if (id === 'resonance') gainResonance(run, 3);
+  else if (id === 'familiar') for (const e of livingEnemies(run)) hurtEnemy(run, e, 8);
+  else if (id === 'ward') { c.block += 10; c.ward += 2; }
   say(run, `Used a potion (${id}).`);
   checkCombatEnd(run);
   return true;
@@ -402,8 +501,11 @@ export function endTurn(run) {
     if (fx.rot) { run.hp -= 1; float(run, 'player', '-1 rot', 'hurt'); }
   }
   if (run.hp <= 0) { hurtPlayer(run, 0, null); if (run.screen === 'gameover') return; }
-  c.discard.push(...c.hand);
-  c.hand = [];
+  // Retain cards stay in hand for next turn; the rest discard.
+  const retained = c.hand.filter((ci) => CARD_BY_ID[ci.id].retain);
+  c.discard.push(...c.hand.filter((ci) => !CARD_BY_ID[ci.id].retain));
+  c.hand = retained;
+  if (retained.length) say(run, `Retained: ${retained.map((ci) => CARD_BY_ID[ci.id].n).join(', ')}.`);
   if (c.pWeak > 0) c.pWeak -= 1;
   if (c.pVuln > 0) c.pVuln -= 1;
 
@@ -425,7 +527,18 @@ export function endTurn(run) {
     if (m.kind === 'hit') {
       const per = Math.max(0, Math.floor((m.dmg * enemy.dmgScale + enemy.str + (run.ascension >= 2 ? 1 : 0)) * (enemy.weak > 0 ? 0.75 : 1)));
       for (let h = 0; h < m.hits; h++) {
+        const hpBefore = run.hp;
         hurtPlayer(run, per, enemy);
+        const dealt = Math.max(0, hpBefore - run.hp);
+        if (dealt > 0 && enemy.mod?.id === 'vampiric' && !enemy.dead) {
+          enemy.hp = Math.min(enemy.maxHp, enemy.hp + Math.floor(dealt / 2));
+          float(run, enemy.key, `🧛+${Math.floor(dealt / 2)}`, 'heal');
+        }
+        if (dealt > 0 && enemy.mod?.id === 'greedy') {
+          const stolen = Math.min(5, run.gold);
+          run.gold -= stolen;
+          if (stolen) float(run, 'player', `💰-${stolen}`, 'hurt');
+        }
         if (run.screen === 'gameover' || enemy.dead) break;
       }
       say(run, `${enemy.name} uses ${m.label} for ${per}${m.hits > 1 ? `×${m.hits}` : ''}.`);
@@ -452,6 +565,13 @@ function checkCombatEnd(run) {
   c.over = true;
   if (hasRelic(run, 'ember-flask')) heal(run, 4);
   const kind = c.kind;
+  if (kind !== 'combat') {
+    if (hasRelic(run, 'dawn-medal')) heal(run, 8);
+    if (run.familiar && run.familiar.level < 5) {
+      run.familiar.level += 1;
+      say(run, `${run.familiar.glyph} ${run.familiar.name} levels up to Lv${run.familiar.level}!`);
+    }
+  }
   if (kind === 'boss' && run.act === 2) {
     run.screen = 'victory';
     say(run, 'The Heart of the Gloamspire stills. Dawn, at last.');
@@ -459,7 +579,8 @@ function checkCombatEnd(run) {
   }
   const modGold = c.enemies.some((e) => e.mod?.id === 'gilded') ? 60 : 0;
   const bellGold = kind !== 'combat' && hasRelic(run, 'gilded-bell') ? 30 : 0;
-  const gold = gainGold(run, (kind === 'boss' ? run.rng.int(90, 120) : kind === 'elite' ? run.rng.int(45, 70) : run.rng.int(14, 30)) + modGold + bellGold);
+  const dieGold = kind !== 'combat' && hasRelic(run, 'gamblers-die') ? 15 : 0;
+  const gold = gainGold(run, (kind === 'boss' ? run.rng.int(90, 120) : kind === 'elite' ? run.rng.int(45, 70) : run.rng.int(14, 30)) + modGold + bellGold + dieGold);
   const choices = rollCardChoices(run, 3 + (kind !== 'combat' && hasRelic(run, 'blood-ruby') ? 1 : 0), kind === 'boss' ? 22 : kind === 'elite' ? 12 : 0);
   run.reward = {
     kind, gold, cards: choices,
@@ -575,6 +696,10 @@ export function applyEvent(run, choiceIdx) {
   if (fx.self) { run.hp = Math.max(1, run.hp - fx.self); notes.push(`lost ${fx.self} HP`); }
   if (fx.curse) { run.deck.push(inst(fx.curse)); notes.push(`gained ${CARD_BY_ID[fx.curse].n}`); }
   if (fx.potion) { const p = gainRandomPotion(run); notes.push(p ? `gained ${p.name}` : 'potion belt full'); }
+  if (fx.familiarLevel && run.familiar) {
+    if (run.familiar.level < 5) { run.familiar.level += 1; notes.push(`${run.familiar.name} reached Lv${run.familiar.level}`); }
+    else notes.push(`${run.familiar.name} is already Lv5`);
+  }
   if (fx.relic) { const r = gainRandomRelic(run); notes.push(r ? `gained ${r.name}` : 'gained gold instead'); }
   if (fx.rareCard) {
     const rares = rewardPool(run.cls.id).filter((c) => c.r === 'rare');
