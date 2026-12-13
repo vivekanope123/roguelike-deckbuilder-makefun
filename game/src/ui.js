@@ -5,18 +5,19 @@
 import { CARD_BY_ID, CLASSES, cardCost, describeCard } from './cards.js';
 import { ACTS, POTION_BY_ID, RELIC_BY_ID } from './foes.js';
 import { ASCENSIONS, deckCounts, intentText, reachable } from './engine.js';
+import { actBackdropSvg, cardArtSvg, enemyPortraitSvg, heroPortraitSvg } from './scene.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export function cardHtml(cardInst, attrs = '', disabled = false, keyHint = '') {
   const card = CARD_BY_ID[cardInst.id];
   const cost = cardCost(card, cardInst.up);
-  return `<button class="card ${card.t} ${card.r}" ${attrs} ${disabled ? 'disabled' : ''}
+  return `<button class="card ${card.t} ${card.r}${cardInst.up ? ' upgraded' : ''}" ${attrs} ${disabled ? 'disabled' : ''}
     title="${esc(card.n)} — ${esc(describeCard(card, cardInst.up))}">
     <span class="cost">${card.fx.unplayable ? '—' : cost}</span>
     <span class="cname">${esc(card.n)}${cardInst.up ? '+' : ''}</span>
-    <span class="cart">${card.g}</span>
-    <span class="ctype">${card.t} · ${card.r}</span>
+    <span class="cart">${cardArtSvg(card)}<span class="cglyph">${card.g}</span></span>
+    <span class="ctype">${card.t} · ${card.r}${card.fx.chainDmg || card.fx.chainBlock ? ' · ⛓ chain' : ''}</span>
     <span class="ctext">${esc(describeCard(card, cardInst.up))}</span>
     ${keyHint ? `<span class="key">[${keyHint}]</span>` : ''}
   </button>`;
@@ -65,19 +66,31 @@ export function titleHtml(app) {
       title="${esc(a.text)}">${esc(a.name)}</button>`).join('');
   return `
     <h1 class="title">🏮 GLOAMSPIRE DESCENT</h1>
-    <p class="subtitle">Three acts down a drowned spire. Build the deck, read the intents, keep the lantern lit.</p>
+    <p class="subtitle">Three acts down a drowned spire. Build the deck, read the intents, chain your turn, keep the lantern lit.</p>
+    <div class="featurestrip">
+      <span><b>3</b> classes</span><span><b>60</b> cards</span><span><b>3</b> acts · <b>3</b> bosses</span>
+      <span><b>24</b> foes</span><span><b>18</b> relics</span><span><b>7</b> potions</span>
+      <span><b>8</b> events</span><span>⛓ <b>Chain</b> combos</span><span><b>5</b> elite modifiers</span>
+      <span>boss <b>Phase II</b></span><span><b>4</b> Ascensions</span><span>📅 daily seed</span>
+    </div>
     <div class="classes">${classes}</div>
     <div class="ascrow">${asc}</div>
-    <p class="subtitle" style="font-size:15px">${esc(ASCENSIONS[app.ascension].text)} · Seed <b>${esc(app.seed)}</b>
-      <button class="chip" data-action="reseed">↻ new seed</button></p>
+    <p class="subtitle" style="font-size:15px">${esc(ASCENSIONS[app.ascension].text)} · Seed <b>${esc(app.seed)}</b>${app.daily ? ' 📅 <b>Daily Descent</b>' : ''}
+      <button class="chip" data-action="reseed">↻ new seed</button>
+      <button class="chip" data-action="daily">📅 Daily Descent seed</button></p>
     <div class="helpbox">
-      <b>How to play:</b> pick a class, then choose your path on the branching map — fights, elites,
-      rests, shops, events and treasure, ending each act at a boss. In combat you have
-      <b>3 Energy</b> and a hand of 5: click a card (or press <b>1–9</b>), click an enemy to target it,
-      watch the <b>intent</b> above each foe, and press <b>E</b> to end your turn. Win cards, relics and
-      potions, thin your deck at shops, upgrade at rests. Survive all three acts to still the Heart.
+      <b>How to play:</b> pick a class, then choose your path on the branching map — fights, elites
+      (each with a rolled modifier), rests, shops, events and treasure, ending each act at a boss
+      that enters <b>Phase II</b> when wounded. In combat you have <b>3 Energy</b> and a hand of 5:
+      click a card (or press <b>1–9</b>), click an enemy to target it, watch the <b>intent</b> above
+      each foe, and press <b>E</b> to end your turn. Sequence matters — every card after the first
+      builds your <b>⛓ Chain</b>: attacks hit harder, <b>Chain ×3 draws a card, Chain ×5 grants
+      Energy</b>, and chain-synergy cards scale with it. Win cards, relics and potions, thin your
+      deck at shops, upgrade at rests. Survive all three acts to still the Heart.
       Keys: <b>←/→</b> target · <b>D</b> deck · <b>H</b> help · <b>M</b> mute.
-    </div>`;
+    </div>
+    ${app.history?.length ? `<div class="helpbox"><b>Recent descents:</b> ${app.history.slice(0, 5).map((h) =>
+      `${h.won ? '🌅' : '🕯'} ${esc(h.cls)} · floor ${h.floor} · score ${h.score} · best chain ×${h.chain}`).join(' &nbsp;·&nbsp; ')}</div>` : ''}`;
 }
 
 const NODE_META = {
@@ -89,7 +102,7 @@ export function mapHtml(run) {
   const can = new Set(reachable(run).map((n) => n.id));
   // One coordinate system for edges (SVG) and nodes (absolute %):
   // boss at the top, starting rooms at the bottom.
-  const pos = (n) => [12 + n.col * 25.3, 7 + (6 - n.row) * 14.3];
+  const pos = (n) => [12 + n.col * 25.3, 10 + (6 - n.row) * 13.1];
   let lines = '';
   for (const row of run.map.rows) for (const n of row) for (const eid of n.edges) {
     const [x1, y1] = pos(n); const [x2, y2] = pos(run.map.byId[eid]);
@@ -103,10 +116,12 @@ export function mapHtml(run) {
     return `<button class="${cls}" data-action="node" data-id="${n.id}" ${can.has(n.id) ? '' : 'disabled'}
       style="left:${x}%;top:${y}%" title="${label}">${glyph}<small>${label}</small></button>`;
   }).join('');
+  const legend = Object.values(NODE_META).map(([g, l]) => `<span class="legenditem">${g} ${l}</span>`).join('');
   return `${topBar(run)}
-    <div class="maphead">${esc(ACTS[run.act].name)}</div>
-    <p class="mapsub">Choose your next room — the boss waits at the crown. Deck: ${Object.entries(deckCounts(run)).map(([k, v]) => `${v} ${k}`).join(' · ')}</p>
-    <div class="mapwrap"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${body}</div>
+    <div class="maphead">${esc(ACTS[run.act].name)} <span class="actprog">Act ${run.act + 1} of 3 · Floor ${run.floor + 1}</span></div>
+    <p class="mapsub">Choose your next room — the boss waits at the crown. Deck (${run.deck.length}): ${Object.entries(deckCounts(run)).map(([k, v]) => `${v} ${k}`).join(' · ')}</p>
+    <div class="mapwrap">${actBackdropSvg(run.act, 'map')}<svg class="mapedges" viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${body}</div>
+    <div class="maplegend">${legend}<span class="legenditem gold">— reachable path</span></div>
     ${logHtml(run)}`;
 }
 
@@ -115,15 +130,21 @@ export function combatHtml(run, app) {
   const foes = c.enemies.map((e, i) => {
     const pct = Math.max(0, Math.round(100 * e.hp / e.maxHp));
     const calm = e.intent && e.intent.kind !== 'hit';
+    const chip = (cls, text) => `<span class="stchip ${cls}">${text}</span>`;
     const status = [
-      e.block ? `<span class="blocktag">🛡 ${e.block}</span>` : '',
-      e.poison ? `☠ ${e.poison}` : '', e.vuln ? `💢 Vuln ${e.vuln}` : '',
-      e.weak ? `🌀 Weak ${e.weak}` : '', e.str ? `⬆ Str ${e.str}` : '',
-    ].filter(Boolean).join(' · ');
-    return `<div class="foe ${e.dead ? 'dead' : 'targetable'} ${app.target === i && !e.dead ? 'selected' : ''}"
+      e.block ? chip('block', `🛡 Block ${e.block}`) : '',
+      e.poison ? chip('poison', `☠ Poison ${e.poison}`) : '',
+      e.vuln ? chip('vuln', `💢 Vuln ${e.vuln}`) : '',
+      e.weak ? chip('weak', `🌀 Weak ${e.weak}`) : '',
+      e.str ? chip('str', `⬆ Str ${e.str}`) : '',
+      e.phase2 ? chip('phase', '🔥 PHASE II') : '',
+    ].filter(Boolean).join('');
+    const mod = e.mod ? `<div class="modplate" title="${esc(e.mod.text)}">${e.mod.glyph} ${esc(e.mod.name)} elite</div>` : '';
+    return `<div class="foe ${e.def.kind === 'boss' ? 'bossfoe' : ''} ${e.dead ? 'dead' : 'targetable'} ${app.target === i && !e.dead ? 'selected' : ''}"
         data-action="target" data-i="${i}" id="foe-${esc(e.key)}">
       <div class="intent ${calm ? 'calm' : ''}" title="Next move: ${esc(e.intent?.label ?? '')}">${e.dead ? '☠' : esc(intentText(run, e))} ${esc(e.intent?.label ?? '')}</div>
-      <div class="portrait" style="--hue:${e.hue}">${e.glyph}</div>
+      ${mod}
+      <div class="portrait" style="--hue:${e.hue}">${enemyPortraitSvg(e, e.def.kind === 'boss')}</div>
       <div class="name">${esc(e.name)}</div>
       <div class="hpbar"><div style="width:${pct}%"></div><span>♥ ${Math.max(0, e.hp)} / ${e.maxHp}</span></div>
       <div class="status">${status || '&nbsp;'}</div>
@@ -141,11 +162,23 @@ export function combatHtml(run, app) {
     c.ward ? `⛨ Ward ${c.ward}` : '', c.insight ? `🔮 Insight ${c.insight}` : '',
     c.pWeak ? `🌀 Weak ${c.pWeak}` : '', c.pVuln ? `💢 Vuln ${c.pVuln}` : '',
   ].filter(Boolean).join(' · ');
+  const heroPct = Math.max(0, Math.round(100 * run.hp / run.maxHp));
+  const hero = `<div class="hero" id="hero">
+      <div class="portrait heroport">${heroPortraitSvg(run.cls)}</div>
+      <div class="name">${esc(run.cls.name)}</div>
+      <div class="hpbar"><div style="width:${heroPct}%"></div><span>♥ ${run.hp} / ${run.maxHp}</span></div>
+      <div class="status">${c.block ? `<span class="stchip block">🛡 Block ${c.block}</span>` : ''}${c.str ? `<span class="stchip str">⬆ Str ${c.str}</span>` : ''}</div>
+    </div>`;
+  const pips = [1, 2, 3, 4, 5].map((n) =>
+    `<span class="pip${c.chain >= n ? ' lit' : ''}${n === 3 || n === 5 ? ' milestone' : ''}"></span>`).join('');
+  const combo = `<span class="combo${c.chain >= 2 ? ' hot' : ''}" title="Chain: cards after the first hit harder; ×3 draws, ×5 grants Energy">
+      ⛓ CHAIN ×${c.chain} ${pips}<small>${c.chain >= 5 ? '+⚡ earned' : c.chain >= 3 ? 'draw earned · ×5 = +⚡' : '×3 draw · ×5 +⚡'}</small></span>`;
   return `${topBar(run)}
-    <div class="arena">${foes}</div>
+    <div class="arena">${actBackdropSvg(run.act, c.kind)}<div class="arena-row">${hero}<div class="versus">⚔</div>${foes}</div></div>
     <div class="playerline">
       <span class="energy">${c.energy}<small>ENERGY</small></span>
-      <span>${run.cls.glyph} <b>${esc(run.cls.name)}</b> · Turn ${c.turn}${pStatus ? ` · ${pStatus}` : ''}</span>
+      ${combo}
+      <span>Turn ${c.turn}${pStatus ? ` · ${pStatus}` : ''}</span>
       <span class="piles">
         <span class="pile"><b>${c.drawPile.length}</b>Draw</span>
         <span class="pile"><b>${c.discard.length}</b>Discard</span>
@@ -236,6 +269,7 @@ export function endHtml(run, won) {
       <div class="stat"><b>${s.kills}</b>Kills</div>
       <div class="stat"><b>${s.damage}</b>Damage dealt</div>
       <div class="stat"><b>${s.cards}</b>Cards played</div>
+      <div class="stat"><b>×${s.bestChain ?? 0}</b>Best chain</div>
       <div class="stat"><b>${run.deck.length}</b>Deck size</div>
       <div class="stat"><b>${run.relics.length}</b>Relics</div>
       <div class="stat"><b>${mins}m</b>Run time</div>

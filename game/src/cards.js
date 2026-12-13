@@ -85,6 +85,17 @@ export const CARDS = [
   C('cleansing-fire', 'Cleansing Fire', 1, 'attack', 'uncommon', 'any', '🕯', { dmg: 8, aoe: 1, exhaust: 1 }),
   C('whetstone', 'Whetstone', 1, 'power', 'common', 'any', '🪨', { str: 1 }),
 
+  // --- v2 chain-synergy pool: cards that reward sequencing a turn ---
+  C('lantern-waltz', 'Lantern Waltz', 1, 'attack', 'common', 'knight', '💃', { dmg: 5, chainDmg: 2 }),
+  C('bell-keeper-oath', "Bell-Keeper's Oath", 2, 'skill', 'uncommon', 'knight', '🛎', { block: 9, chainBlock: 3, draw: 1 }),
+  C('thorn-metronome', 'Thorn Metronome', 1, 'power', 'uncommon', 'alchemist', '🎼', { thorns: 2, regen: 1 }),
+  C('venom-crescendo', 'Venom Crescendo', 2, 'attack', 'rare', 'alchemist', '🎻', { dmg: 6, poison: 4, chainDmg: 2 }),
+  C('tide-reprise', 'Tide Reprise', 0, 'skill', 'common', 'oracle', '🔁', { block: 2, chainBlock: 2, draw: 1, exhaust: 1 }),
+  C('ninth-wave', 'The Ninth Wave', 3, 'attack', 'rare', 'oracle', '🌊', { dmg: 9, hits: 2, chainDmg: 1 }),
+  C('encore', 'Encore!', 0, 'skill', 'rare', 'any', '🎭', { draw: 2, chainBlock: 2, exhaust: 1 }),
+  C('duet-of-bells', 'Duet of Bells', 1, 'attack', 'uncommon', 'any', '🔔', { dmg: 4, hits: 2, chainDmg: 1 }),
+  C('gilded-parry', 'Gilded Parry', 1, 'skill', 'common', 'any', '🪙', { block: 7, gold: 6 }),
+
   // --- curses & status (added by enemies and events) ---
   C('doubt', 'Doubt', 0, 'curse', 'curse', 'any', '❓', { unplayable: 1 }),
   C('spore-rot', 'Spore Rot', 0, 'status', 'curse', 'any', '🦠', { unplayable: 1, rot: 1 }),
@@ -102,6 +113,8 @@ export function upgradedFx(card, up) {
     if (fx[k]) fx[k] += k === 'heal' ? 3 : 1;
   }
   if (fx.gold) fx.gold += 10;
+  if (fx.chainDmg) fx.chainDmg += 1;
+  if (fx.chainBlock) fx.chainBlock += 1;
   return fx;
 }
 
@@ -128,6 +141,8 @@ export function describeCard(card, up) {
   if (fx.energy) parts.push(`Gain ${fx.energy} Energy.`);
   if (fx.heal) parts.push(`Heal ${fx.heal} HP.`);
   if (fx.gold) parts.push(`Gain ${fx.gold} gold.`);
+  if (fx.chainDmg) parts.push(`Chain: +${fx.chainDmg} damage per card played before it this turn.`);
+  if (fx.chainBlock) parts.push(`Chain: +${fx.chainBlock} Block per card played before it this turn.`);
   if (fx.self) parts.push(`Lose ${fx.self} HP.`);
   if (fx.exhaust) parts.push('Exhaust.');
   return parts.join(' ');

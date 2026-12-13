@@ -4,7 +4,7 @@
 
 import { Rng } from './rng.js';
 import { CARD_BY_ID, CLASSES, cardCost, rewardPool, upgradedFx } from './cards.js';
-import { ACTS, EVENTS, POTIONS, RELICS } from './foes.js';
+import { ACTS, ELITE_MODS, EVENTS, POTIONS, RELICS } from './foes.js';
 
 export const ASCENSIONS = [
   { level: 0, name: 'Standard', text: 'The spire as it was meant to be climbed.' },
@@ -27,7 +27,7 @@ export function newRun(clsId, seed, ascension = 0) {
     act: 0, floor: 0, screen: 'map',
     map: null, at: null, combat: null, reward: null, shop: null, event: null,
     log: [], floaters: [], phoenixUsed: false,
-    stats: { turns: 0, cards: 0, damage: 0, kills: 0, goldEarned: 0, combats: 0, elites: 0, startedAt: Date.now() },
+    stats: { turns: 0, cards: 0, damage: 0, kills: 0, goldEarned: 0, combats: 0, elites: 0, bestChain: 0, startedAt: Date.now() },
   };
   run.map = genMap(run, 0);
   say(run, `${cls.name} enters ${ACTS[0].name}. Seed ${run.seed}.`);
@@ -176,8 +176,18 @@ export function startCombat(run, kind) {
     dmgScale: kind === 'boss' ? 1.03 : kind === 'elite' ? 0.99 : 0.97,
   }));
   for (const e of enemies) { e.maxHp = e.hp; chooseIntent(run, e); }
+  // Elites roll a modifier that changes the fight; bosses phase at 50%.
+  if (kind === 'elite' && enemies[0]) {
+    const mod = run.rng.pick(ELITE_MODS);
+    const e = enemies[0];
+    e.mod = mod;
+    if (mod.id === 'frenzied') { e.str += 2; e.hp = e.maxHp = Math.round(e.maxHp * 0.85); }
+    if (mod.id === 'armored') e.block = 6;
+    say(run, `Modifier: ${mod.glyph} ${mod.name} — ${mod.text}`);
+  }
   run.combat = {
     kind, enemies, turn: 0, energy: 0, maxEnergy: 3,
+    chain: 0, chainDrawn: false, chainEnergized: false,
     drawPile: run.rng.shuffle(run.deck.map((c) => ({ ...c }))),
     hand: [], discard: [], exhaust: [],
     block: hasRelic(run, 'lantern') ? 6 : 0,
@@ -190,6 +200,7 @@ export function startCombat(run, kind) {
   if (kind === 'elite') run.stats.elites += 1;
   run.screen = 'combat';
   say(run, `${kind === 'boss' ? 'BOSS: ' : kind === 'elite' ? 'Elite: ' : ''}${enemies.map((e) => e.name).join(', ')} blocks the stair.`);
+  if (enemies[0]?.mod?.id === 'hexbound') run.combat.discard.push(inst('doubt'));
   beginPlayerTurn(run);
 }
 
@@ -231,6 +242,7 @@ function drawCards(run, n) {
 
 function beginPlayerTurn(run) {
   const c = run.combat;
+  c.chain = 0; c.chainDrawn = false; c.chainEnergized = false;
   c.turn += 1;
   run.stats.turns += 1;
   c.block = c.ward;
@@ -254,6 +266,13 @@ function hurtEnemy(run, enemy, raw) {
     enemy.dead = true;
     run.stats.kills += 1;
     say(run, `${enemy.name} falls.`);
+  } else if (!enemy.dead && enemy.def.kind === 'boss' && !enemy.phase2
+      && enemy.hp <= enemy.maxHp / 2) {
+    // Boss phase II: wounded bosses hit harder — burst or be buried.
+    enemy.phase2 = true;
+    enemy.str += 2;
+    say(run, `${enemy.name} enters PHASE II (+2 Strength)!`);
+    float(run, enemy.key, 'PHASE II!', 'hurt');
   }
   return dmg;
 }
@@ -300,13 +319,20 @@ export function playCard(run, handIdx, targetIdx = 0) {
   c.energy -= cost;
   c.hand.splice(handIdx, 1);
   run.stats.cards += 1;
+  // Chain: every card after the first this turn hits harder, and
+  // sequencing to ×3 / ×5 pays out — order of play is a real decision.
+  c.chain += 1;
+  run.stats.bestChain = Math.max(run.stats.bestChain, c.chain);
+  const chainSteps = c.chain - 1;
+  if (c.chain >= 2) float(run, 'player', `CHAIN ×${c.chain}`, 'chain');
 
   const living = livingEnemies(run);
   const target = living[Math.min(targetIdx, living.length - 1)] ?? living[0];
   const targets = fx.aoe ? living : (target ? [target] : []);
 
   if (fx.dmg) {
-    const per = Math.max(0, Math.floor((fx.dmg + c.str) * (c.pWeak > 0 ? 0.75 : 1)));
+    const chainBonus = Math.min(chainSteps, 4) + (fx.chainDmg ?? 0) * chainSteps;
+    const per = Math.max(0, Math.floor((fx.dmg + c.str + chainBonus) * (c.pWeak > 0 ? 0.75 : 1)));
     for (const t of targets) for (let h = 0; h < (fx.hits ?? 1); h++) if (!t.dead) hurtEnemy(run, t, per);
   }
   for (const t of targets) {
@@ -315,7 +341,7 @@ export function playCard(run, handIdx, targetIdx = 0) {
     if (fx.weak) t.weak += fx.weak;
     if (fx.poison) t.poison += fx.poison;
   }
-  if (fx.block) c.block += fx.block + c.dex;
+  if (fx.block || fx.chainBlock) c.block += (fx.block ?? 0) + c.dex + (fx.chainBlock ?? 0) * chainSteps;
   if (fx.str) c.str += fx.str;
   if (fx.dex) c.dex += fx.dex;
   if (fx.regen) c.regen += fx.regen;
@@ -328,7 +354,22 @@ export function playCard(run, handIdx, targetIdx = 0) {
   if (fx.self) hurtPlayer(run, fx.self, null);
   if (fx.draw) drawCards(run, fx.draw);
 
-  say(run, `Played ${card.n}${cardInst.up ? '+' : ''}.`);
+  // Chain milestones: ×3 draws (Metronome adds Energy), ×5 energizes.
+  if (c.chain >= 3 && !c.chainDrawn) {
+    c.chainDrawn = true;
+    drawCards(run, 1);
+    if (hasRelic(run, 'metronome')) c.energy += 1;
+    say(run, 'Chain ×3 — draw 1.');
+    float(run, 'player', 'CHAIN ×3 DRAW', 'chain');
+  }
+  if (c.chain >= 5 && !c.chainEnergized) {
+    c.chainEnergized = true;
+    c.energy += 1;
+    if (hasRelic(run, 'encore-bell')) heal(run, 3);
+    say(run, 'Chain ×5 — +1 Energy!');
+    float(run, 'player', 'CHAIN ×5 +⚡', 'chain');
+  }
+  say(run, `Played ${card.n}${cardInst.up ? '+' : ''}${c.chain > 1 ? ` (Chain ×${c.chain})` : ''}.`);
   if (fx.exhaust || card.t === 'power') c.exhaust.push(cardInst);
   else c.discard.push(cardInst);
   checkCombatEnd(run);
@@ -346,6 +387,7 @@ export function usePotion(run, idx, targetIdx = 0) {
   else if (id === 'draw') drawCards(run, 3);
   else if (id === 'strength') c.str += 2;
   else if (id === 'fire') for (const e of livingEnemies(run)) hurtEnemy(run, e, 16);
+  else if (id === 'tempo') { c.energy += 1; drawCards(run, 2); }
   say(run, `Used a potion (${id}).`);
   checkCombatEnd(run);
   return true;
@@ -367,7 +409,11 @@ export function endTurn(run) {
 
   for (const enemy of livingEnemies(run)) {
     if (run.screen === 'gameover') return;
-    enemy.block = 0;
+    enemy.block = enemy.mod?.id === 'armored' ? 6 : 0;
+    if (enemy.mod?.id === 'regenerating' && enemy.hp > 0) {
+      enemy.hp = Math.min(enemy.maxHp, enemy.hp + 6);
+      float(run, enemy.key, '+6 regen', 'heal');
+    }
     if (enemy.poison > 0) {
       enemy.hp -= enemy.poison;
       run.stats.damage += enemy.poison;
@@ -411,7 +457,9 @@ function checkCombatEnd(run) {
     say(run, 'The Heart of the Gloamspire stills. Dawn, at last.');
     return true;
   }
-  const gold = gainGold(run, kind === 'boss' ? run.rng.int(90, 120) : kind === 'elite' ? run.rng.int(45, 70) : run.rng.int(14, 30));
+  const modGold = c.enemies.some((e) => e.mod?.id === 'gilded') ? 60 : 0;
+  const bellGold = kind !== 'combat' && hasRelic(run, 'gilded-bell') ? 30 : 0;
+  const gold = gainGold(run, (kind === 'boss' ? run.rng.int(90, 120) : kind === 'elite' ? run.rng.int(45, 70) : run.rng.int(14, 30)) + modGold + bellGold);
   const choices = rollCardChoices(run, 3 + (kind !== 'combat' && hasRelic(run, 'blood-ruby') ? 1 : 0), kind === 'boss' ? 22 : kind === 'elite' ? 12 : 0);
   run.reward = {
     kind, gold, cards: choices,

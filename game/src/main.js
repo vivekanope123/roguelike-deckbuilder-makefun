@@ -4,7 +4,7 @@
 // mid-run states through the same engine the player uses.
 
 import {
-  applyEvent, buyShopCard, buyShopPotion, buyShopRelic, endTurn, enterNode,
+  applyEvent, buyShopCard, buyShopPotion, buyShopRelic, endTurn, enterNode, genMap,
   leaveToMap, livingEnemies, newRun, playCard, reachable, restHeal,
   restUpgrade, shopRemove, startCombat, takeRewardCard, usePotion,
 } from './engine.js';
@@ -13,11 +13,32 @@ import {
   restHtml, shopHtml, titleHtml,
 } from './ui.js';
 import { isMuted, sfx, startDrone, toggleMute } from './audio.js';
+import { ACTS, RELIC_BY_ID } from './foes.js';
+
+// Run history survives between visits (best effort: storage may be
+// unavailable on some hosts, the game plays the same without it).
+function loadHistory() {
+  try { return JSON.parse(localStorage.getItem('gloamspire-history') ?? '[]'); }
+  catch { return []; }
+}
+function recordHistory(run, won) {
+  const s = run.stats;
+  const score = run.floor * 100 + s.kills * 25 + s.damage + (won ? 2000 : 0) + run.hp * 5;
+  app.history.unshift({
+    won, cls: run.cls.name, floor: run.floor + 1, score,
+    chain: s.bestChain ?? 0, seed: run.seed, at: new Date().toISOString().slice(0, 10),
+  });
+  app.history = app.history.slice(0, 12);
+  try { localStorage.setItem('gloamspire-history', JSON.stringify(app.history)); } catch { /* play on */ }
+}
+export function dailySeed(date = new Date()) {
+  return `daily-${date.toISOString().slice(0, 10)}`;
+}
 
 const app = {
-  run: null, target: 0, ascension: 0,
+  run: null, target: 0, ascension: 0, daily: false, recorded: false,
   seed: String(Math.floor(Math.random() * 900000) + 100000),
-  deckMode: null, deckReturn: null,
+  deckMode: null, deckReturn: null, history: loadHistory(),
 };
 const root = document.getElementById('app');
 const fxLayer = document.getElementById('fx');
@@ -25,6 +46,10 @@ const fxLayer = document.getElementById('fx');
 function render() {
   const run = app.run;
   if (!run) { root.innerHTML = titleHtml(app); return; }
+  if ((run.screen === 'victory' || run.screen === 'gameover') && !app.recorded) {
+    app.recorded = true;
+    recordHistory(run, run.screen === 'victory');
+  }
   if (app.deckMode) { root.innerHTML = deckPickHtml(run, app); drainFloaters(); return; }
   const views = {
     map: () => mapHtml(run),
@@ -67,6 +92,7 @@ function firstLivingTarget() {
 }
 
 function startRun(clsId) {
+  app.recorded = false;
   app.run = newRun(clsId, app.seed, app.ascension);
   app.deckMode = null;
   firstLivingTarget();
@@ -78,7 +104,8 @@ function startRun(clsId) {
 const actions = {
   start: (el) => startRun(el.dataset.cls),
   asc: (el) => { app.ascension = Number(el.dataset.i); sfx.click(); render(); },
-  reseed: () => { app.seed = String(Math.floor(Math.random() * 900000) + 100000); render(); },
+  reseed: () => { app.daily = false; app.seed = String(Math.floor(Math.random() * 900000) + 100000); render(); },
+  daily: () => { app.daily = true; app.seed = dailySeed(); sfx.click(); render(); },
   again: () => { app.run = null; app.seed = String(Math.floor(Math.random() * 900000) + 100000); render(); },
   mute: () => { toggleMute(); render(); },
   help: () => { app.run = null; render(); },
@@ -176,58 +203,105 @@ window.addEventListener('keydown', (event) => {
 });
 
 // ---------- screenshot / test states ----------
+// Each state is built through the real engine, then dressed to a dense
+// mid-run moment: full hand, statuses, chain, relics, intents showing.
+function shotFoe(run, def, hpFrac, extra = {}) {
+  const foe = {
+    key: `${def.id}-shot`, def, name: def.name, glyph: def.glyph, hue: def.hue,
+    hp: Math.round(def.hp * hpFrac), maxHp: def.hp, block: 0,
+    str: 0, vuln: 0, weak: 0, poison: 0, moveIdx: 0,
+    intent: def.moves[0], dmgScale: 1, ...extra,
+  };
+  return foe;
+}
+function shotHand(run, ids) {
+  run.combat.hand = ids.map(([id, up], i) => ({ uid: 7000 + i, id, up: !!up }));
+}
 function shotState(kind, seed) {
   app.seed = seed;
   if (kind === 'map') {
     app.run = newRun('alchemist', seed, 1);
-    app.run.relics.push('brass-key', 'ember-flask');
-    app.run.potions.push('heal', 'fire');
-    app.run.gold = 214; app.run.hp = 52; app.run.floor = 2;
-    // walk two rows so the road behind and ahead both show
+    app.run.act = 1; app.run.floor = 8; app.run.hp = 51; app.run.gold = 214;
+    app.run.relics.push('brass-key', 'ember-flask', 'metronome');
+    app.run.potions.push('heal', 'fire', 'tempo');
+    for (const id of ['acid-rain', 'venom-crescendo', 'thorn-metronome', 'encore', 'duet-of-bells']) {
+      app.run.deck.push({ uid: 8100 + app.run.deck.length, id, up: id === 'acid-rain' });
+    }
+    app.run.map = genMap(app.run, 1);
     let node = reachable(app.run)[0];
     app.run.at = node.id; node.done = true;
     node = reachable(app.run)[0];
     app.run.at = node.id; node.done = true;
+    node = reachable(app.run)[0];
+    if (node) { app.run.at = node.id; node.done = true; }
     app.run.screen = 'map';
+    app.run.log.push('Act II — The Thorn Galleries. The hedges whisper in threes.');
+    app.run.log.push('Elite ahead: modifiers roll fresh every descent.');
   } else if (kind === 'boss') {
     app.run = newRun('oracle', seed, 0);
-    app.run.act = 2; app.run.floor = 19; app.run.hp = 47; app.run.maxHp = 76; app.run.gold = 168;
-    app.run.relics.push('hourglass', 'blood-ruby', 'silk-cloak', 'phoenix-ash');
-    app.run.potions.push('energy', 'draw');
-    for (const id of ['glass-wave', 'moon-tide', 'foresight', 'echo-strike', 'still-pool']) {
+    app.run.act = 2; app.run.floor = 19; app.run.hp = 44; app.run.maxHp = 76; app.run.gold = 168;
+    app.run.relics.push('hourglass', 'blood-ruby', 'silk-cloak', 'phoenix-ash', 'encore-bell');
+    app.run.potions.push('energy', 'tempo');
+    for (const id of ['glass-wave', 'moon-tide', 'foresight', 'echo-strike', 'ninth-wave', 'encore']) {
       app.run.deck.push({ uid: 9000 + app.run.deck.length, id, up: true });
     }
     startCombat(app.run, 'boss');
-    app.run.combat.enemies[0].hp = Math.round(app.run.combat.enemies[0].maxHp * 0.62);
-    app.run.combat.enemies[0].vuln = 2;
-    app.run.combat.block = 11; app.run.combat.str = 2; app.run.combat.insight = 1;
-  } else if (kind === 'reward') {
+    const boss = app.run.combat.enemies[0];
+    boss.hp = Math.round(boss.maxHp * 0.38);
+    boss.vuln = 3; boss.phase2 = true; boss.str = 4;
+    boss.intent = boss.def.moves[5];
+    const c = app.run.combat;
+    c.turn = 6; c.chain = 3; c.energy = 2; c.block = 14; c.str = 2; c.insight = 1;
+    shotHand(app.run, [['ninth-wave', 1], ['glass-wave', 1], ['moon-tide', 0], ['encore', 0], ['still-pool', 1], ['duet-of-bells', 0]]);
+    app.run.floaters.push(
+      { who: boss.key, text: '-27', kind: 'dmg' },
+      { who: boss.key, text: 'PHASE II!', kind: 'hurt' },
+      { who: 'player', text: 'CHAIN ×3 DRAW', kind: 'chain' });
+    app.run.log.push('Heart of the Gloamspire enters PHASE II (+2 Strength)!');
+    app.run.log.push('Played Glass Wave+ (Chain ×3). Chain ×3 — draw 1.');
+  } else if (kind === 'shop') {
     app.run = newRun('knight', seed, 0);
-    app.run.floor = 5; app.run.hp = 58; app.run.gold = 187;
-    app.run.relics.push('war-drum');
-    app.run.reward = {
-      kind: 'elite', gold: 63, cards: ['sunfall', 'aegis-rite', 'reckoning'],
-      relic: { glyph: '⏳', name: 'Cracked Hourglass', text: 'Gain 1 Energy on turn 1 of each combat.' },
-      potion: { glyph: '💣', name: 'Ember Bomb' }, nextAct: false,
+    app.run.floor = 5; app.run.hp = 58; app.run.gold = 263;
+    app.run.relics.push('war-drum', 'brass-key');
+    app.run.potions.push('heal');
+    app.run.shop = {
+      cards: [
+        { id: 'sunfall', price: 165, sold: false },
+        { id: 'duet-of-bells', price: 95, sold: false },
+        { id: 'aegis-rite', price: 165, sold: false },
+        { id: 'encore', price: 150, sold: false },
+      ],
+      relic: { id: 'metronome', price: 128, sold: false },
+      potion: { id: 'tempo', price: 40, sold: false },
+      removePrice: 75, removed: false,
     };
-    app.run.relics.push('hourglass');
-    app.run.screen = 'reward';
-  } else { // cover: a rich mid-combat moment, deck/hand/energy/intents all visible
+    app.run.screen = 'shop';
+    app.run.log.push('The Sunken Stall surfaces, dripping. 263 gold to spend.');
+  } else { // cover: three foes, chain hot, statuses and intents everywhere
     app.run = newRun('knight', seed, 0);
     app.run.floor = 4; app.run.hp = 63; app.run.gold = 142;
-    app.run.relics.push('war-drum', 'ember-flask', 'brass-key');
-    app.run.potions.push('heal', 'fire', 'energy');
-    for (const id of ['ember-arc', 'kindled-rage', 'reckoning', 'shatterpoint', 'iron-stance']) {
+    app.run.relics.push('war-drum', 'ember-flask', 'brass-key', 'metronome');
+    app.run.potions.push('heal', 'fire', 'tempo');
+    for (const id of ['ember-arc', 'kindled-rage', 'reckoning', 'lantern-waltz', 'duet-of-bells', 'encore']) {
       app.run.deck.push({ uid: 8000 + app.run.deck.length, id, up: id === 'ember-arc' });
     }
     startCombat(app.run, 'combat');
-    // guarantee a readable hand for the cover shot
-    const want = ['ember-arc', 'bulwark', 'kindled-rage', 'cleave-strike', 'oathbound'];
-    app.run.combat.hand = want.map((id, i) => ({ uid: 7000 + i, id, up: id === 'ember-arc' }));
-    app.run.combat.energy = 3;
-    app.run.combat.block = 6;
-    if (app.run.combat.enemies[0]) app.run.combat.enemies[0].vuln = 2;
-    if (app.run.combat.enemies[1]) app.run.combat.enemies[1].poison = 4;
+    const normals = ACTS[0].normals;
+    app.run.combat.enemies = [
+      shotFoe(app.run, normals[0], 0.58, { vuln: 2, intent: normals[0].moves[1] }),
+      shotFoe(app.run, normals[3], 0.81, { block: 9, str: 2, intent: normals[3].moves[0] }),
+      shotFoe(app.run, normals[4], 0.72, { poison: 5, weak: 1, intent: normals[4].moves[2] }),
+    ];
+    const c = app.run.combat;
+    c.turn = 3; c.chain = 4; c.energy = 2; c.block = 9; c.str = 2;
+    c.discard = c.discard.concat([{ uid: 1, id: 'cleave-strike', up: false }, { uid: 2, id: 'bulwark', up: false }, { uid: 3, id: 'oathbound', up: false }, { uid: 4, id: 'lantern-swing', up: false }]);
+    shotHand(app.run, [['ember-arc', 1], ['lantern-waltz', 0], ['kindled-rage', 0], ['duet-of-bells', 0], ['bulwark', 0], ['encore', 0]]);
+    app.run.floaters.push(
+      { who: app.run.combat.enemies[0].key, text: '-18', kind: 'dmg' },
+      { who: app.run.combat.enemies[2].key, text: '☠-5', kind: 'poison' },
+      { who: 'player', text: 'CHAIN ×4', kind: 'chain' });
+    app.run.log.push('Mire Hound, Drowned Bell-Ringer and Lantern Moth block the stair.');
+    app.run.log.push('Played Duet of Bells (Chain ×4) — chain damage rising. ×5 grants Energy!');
   }
   firstLivingTarget();
   render();

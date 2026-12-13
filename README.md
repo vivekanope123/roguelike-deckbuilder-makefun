@@ -4,11 +4,24 @@
 [![rank](https://make.fun/badge/best-roguelike-deckbuilder-game-20261212-1600/vivekanope123/roguelike-deckbuilder-makefun/rank.svg)](https://make.fun/bounty/best-roguelike-deckbuilder-game-20261212-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-roguelike-deckbuilder-game-20261212-1600)
 [![reward](https://make.fun/badge/best-roguelike-deckbuilder-game-20261212-1600/vivekanope123/roguelike-deckbuilder-makefun/reward.svg)](https://make.fun/bounty/best-roguelike-deckbuilder-game-20261212-1600?utm_source=github&utm_medium=readme&utm_campaign=best-roguelike-deckbuilder-game-20261212-1600)
 
-**Gloamspire Descent** — a roguelike deckbuilder about climbing down a drowned spire with one lantern that refuses to go out. Three acts (The Drowned Stair, The Thorn Galleries, The Gloamspire Crown), each a branching map of fights, elites, rests, shops, events and treasure ending at a boss: the Keeper of the Ninth Bell, the Thorn Queen, and the Heart of the Gloamspire itself.
+**Gloamspire Descent** — a roguelike deckbuilder about descending a drowned spire with one lantern that refuses to go out. Build the deck, read the intents, chain your turn, keep the lantern lit.
 
-Pick one of three classes — the Lantern Knight (block and heavy replies), the Thorn Alchemist (poison and thorns), or the Tide Oracle (deep draw and flurries) — each with its own starting deck and relic. A 47-card pool of attacks, skills, powers, curses and status cards combines into plans: stack Vulnerable before the big hit, let Poison tick while you block, grow Strength or Thorns behind a wall. Enemies telegraph every intent, so each turn is a real decision. Between fights you draft cards, buy relics and potions, thin your deck at the Sunken Stall, upgrade at cold braziers, and gamble at shrines and fountains. Fifteen relics, six potions, seeded runs, and four Ascension difficulties keep descents different; win and lose screens score the run.
+| Depth | Count |
+|---|---|
+| Classes (own deck + relic each) | 3 — Lantern Knight, Thorn Alchemist, Tide Oracle |
+| Acts, each a branching room map ending at a boss | 3 — The Drowned Stair, The Thorn Galleries, The Gloamspire Crown |
+| Cards (attacks, skills, powers, curses, status, chain-synergy) | 60, all upgradeable |
+| Foes (normals, elites, bosses) | 24 |
+| Elite modifiers (Armored, Frenzied, Regenerating, Gilded, Hexbound) | 5, rolled per elite |
+| Relics | 18 |
+| Potions | 7 |
+| Events with real choices | 8 |
+| Ascension difficulties | 4 |
+| Boss phases | every boss enters Phase II at half HP |
 
-Controls: click cards and enemies, or keys 1–9 to play a card, ←/→ to target, E/Enter to end turn, D deck, H help, M mute. Synthesized sound, no downloads, no build step.
+**The Chain system** is the heart of combat: every card after the first in a turn builds your ⛓ Chain — attacks hit harder for each step, **Chain ×3 draws a card, Chain ×5 grants Energy**, and nine chain-synergy cards (Lantern Waltz, Venom Crescendo, Encore!…) scale with how well you sequence the turn. Enemies telegraph every intent — attack, guard, buff, hex, curse — so each turn is a plan, not a guess. Between fights you draft cards, buy relics and potions at the Sunken Stall, thin your deck, upgrade at cold braziers, and gamble at shrines, fountains, choirs and mirror halls. Seeded runs, a **Daily Descent** seed, run history with best-chain records, synthesized sound, and a painted SVG scene layer (act backdrops, hero and foe portraits, card art) — no downloads, no build step, no network.
+
+Controls: click cards and enemies, or keys 1–9 to play a card, ←/→ to target, E/Enter to end turn, D deck, H help, M mute.
 
 ## Run it
 
@@ -23,7 +36,7 @@ Hand in / grade locally:
 mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 ```
 
-The engine (`game/src/engine.js`) is DOM-free, so the same code that runs the browser game can be driven headlessly for balance simulation.
+The engine (`game/src/engine.js`) is DOM-free, so the same code that runs the browser game is driven headlessly for balance simulation (thousands of greedy-policy runs per class and Ascension). Source is split by job: `cards.js` (pool), `foes.js` (bestiary, relics, events), `engine.js` (rules), `scene.js` (painted SVG art), `ui.js` (screens), `main.js` (input), `audio.js` (synth), `rng.js` (seeded RNG).
 
 ---
 
